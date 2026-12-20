@@ -1,0 +1,924 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Copy,
+  ExternalLink,
+  ImagePlus,
+  LogOut,
+  Plus,
+  QrCode,
+  Search,
+  Sparkles,
+  XCircle,
+} from "lucide-react";
+import { Navbar } from "@/components/Navbar";
+import { formatNaira, paymentMethodLabel } from "@/lib/format";
+
+interface WorkspaceInfo {
+  role: string;
+  department: {
+    id: string;
+    name: string;
+    shortName: string;
+    receiptHeader: string;
+    logoUrl: string | null;
+  };
+  faculty: { id: string; name: string; logoUrl: string | null };
+  school: { id: string; name: string; shortName: string; logoUrl: string | null };
+}
+
+interface CampaignRow {
+  id: string;
+  slug: string;
+  category: string;
+  badgeLabel: string;
+  courseCode: string | null;
+  title: string;
+  amount: string;
+  session: string;
+  level: string;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+}
+
+interface SubmissionRow {
+  id: string;
+  studentName: string;
+  studentId: string;
+  studentIdType: string;
+  deptCode: string;
+  level: string;
+  campaignTitle: string;
+  campaignAmount: number;
+  campaignCategory: string;
+  campaignCourseCode: string | null;
+  proofUrl: string | null;
+  transferReference: string | null;
+  duplicateFlag: boolean;
+  aiVerdict: string;
+  status: string;
+  aiScan: {
+    amountDetected: number | null;
+    senderName: string | null;
+    recipientName: string | null;
+    recipientAccount: string | null;
+    bankName: string | null;
+    transferReference: string | null;
+    summary: string;
+    confidence: number;
+  } | null;
+  createdAt: string;
+}
+
+interface ReceiptRow {
+  code: string;
+  studentName: string;
+  studentId: string;
+  studentIdType: string;
+  purpose: string;
+  amount: number;
+  paymentMethod: string;
+  status: string;
+}
+
+const VERDICT_STYLE: Record<string, string> = {
+  LIKELY_VALID: "bg-emerald-100 text-emerald-800",
+  NEEDS_REVIEW: "bg-amber-100 text-amber-800",
+  MISMATCH: "bg-red-100 text-red-700",
+};
+
+const STATUS_STYLE: Record<string, string> = {
+  VERIFIED: "bg-emerald-100 text-emerald-800",
+  CLEARED: "bg-[#f4f1fb] text-[#5a31b2]",
+  COLLECTED: "bg-teal-100 text-teal-800",
+  VOIDED: "bg-red-100 text-red-700",
+};
+
+export default function DashboardPage() {
+  const router = useRouter();
+  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<{ fullName: string; email: string } | null>(
+    null
+  );
+  const [workspaces, setWorkspaces] = useState<WorkspaceInfo[]>([]);
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [tab, setTab] = useState<"queue" | "campaigns" | "ledger" | "logos">(
+    "queue"
+  );
+
+  const [campaigns, setCampaigns] = useState<CampaignRow[]>([]);
+  const [submissions, setSubmissions] = useState<SubmissionRow[]>([]);
+  const [receipts, setReceipts] = useState<ReceiptRow[]>([]);
+  const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [logoStatus, setLogoStatus] = useState<string | null>(null);
+
+  // Create campaign form
+  const [cat, setCat] = useState<"faculty_due" | "departmental_due" | "handout">(
+    "handout"
+  );
+  const [courseCode, setCourseCode] = useState("");
+  const [title, setTitle] = useState("");
+  const [amount, setAmount] = useState(1500);
+  const [level, setLevel] = useState("All Levels");
+  const [bankName, setBankName] = useState("");
+  const [accountNumber, setAccountNumber] = useState("");
+  const [accountName, setAccountName] = useState("");
+
+  // Manual cash receipt form
+  const [cashCampaignId, setCashCampaignId] = useState("");
+  const [cashName, setCashName] = useState("");
+  const [cashIdType, setCashIdType] = useState<"Matric" | "JAMB">("Matric");
+  const [cashId, setCashId] = useState("");
+  const [cashLevel, setCashLevel] = useState("200 Level");
+  const [cashDeptCode, setCashDeptCode] = useState("");
+
+  const activeWs = workspaces[activeIdx] ?? null;
+
+  const refreshMe = async () => {
+    const res = await fetch("/api/auth/me");
+    const json = (await res.json()) as {
+      user: { fullName: string; email: string } | null;
+      workspaces: WorkspaceInfo[];
+    };
+    setUser(json.user);
+    setWorkspaces(json.workspaces || []);
+    setLoading(false);
+  };
+
+  const refreshData = async (deptId: string) => {
+    const [cRes, sRes, rRes] = await Promise.all([
+      fetch(`/api/campaigns?departmentId=${deptId}`),
+      fetch(`/api/submissions?departmentId=${deptId}`),
+      fetch(`/api/receipts?departmentId=${deptId}`),
+    ]);
+    if (cRes.ok) {
+      const cJson = (await cRes.json()) as { campaigns: CampaignRow[] };
+      setCampaigns(cJson.campaigns);
+      if (cJson.campaigns[0] && !cashCampaignId) {
+        setCashCampaignId(cJson.campaigns[0].id);
+      }
+    }
+    if (sRes.ok) {
+      const sJson = (await sRes.json()) as { submissions: SubmissionRow[] };
+      setSubmissions(sJson.submissions);
+    }
+    if (rRes.ok) {
+      const rJson = (await rRes.json()) as { receipts: ReceiptRow[] };
+      setReceipts(rJson.receipts);
+    }
+  };
+
+  useEffect(() => {
+    refreshMe();
+  }, []);
+
+  useEffect(() => {
+    if (activeWs) {
+      refreshData(activeWs.department.id);
+    }
+  }, [activeWs?.department.id]);
+
+  const filteredReceipts = useMemo(() => {
+    if (!search.trim()) return receipts;
+    const q = search.toLowerCase();
+    return receipts.filter(
+      (r) =>
+        r.code.toLowerCase().includes(q) ||
+        r.studentName.toLowerCase().includes(q) ||
+        r.studentId.toLowerCase().includes(q) ||
+        r.purpose.toLowerCase().includes(q)
+    );
+  }, [receipts, search]);
+
+  const pendingSubmissions = submissions.filter((s) => s.status === "PENDING");
+
+  const handleReview = async (id: string, decision: "APPROVE" | "REJECT") => {
+    if (!activeWs) return;
+    setBusyId(id);
+    const res = await fetch(`/api/submissions/${id}/review`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ decision }),
+    });
+    setBusyId(null);
+    if (res.ok) refreshData(activeWs.department.id);
+  };
+
+  const handleCreateCampaign = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeWs) return;
+    const res = await fetch("/api/campaigns", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        departmentId: activeWs.department.id,
+        category: cat,
+        courseCode,
+        title,
+        amount,
+        level,
+        bankName,
+        accountNumber,
+        accountName,
+      }),
+    });
+    if (res.ok) {
+      setCourseCode("");
+      setTitle("");
+      setBankName("");
+      setAccountNumber("");
+      setAccountName("");
+      refreshData(activeWs.department.id);
+    }
+  };
+
+  const handleManualCash = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeWs || !cashCampaignId) return;
+    const res = await fetch("/api/receipts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        campaignId: cashCampaignId,
+        studentName: cashName,
+        studentId: cashId,
+        studentIdType: cashIdType,
+        deptCode: cashDeptCode || activeWs.department.shortName,
+        level: cashLevel,
+        paymentMethod: "cash",
+      }),
+    });
+    if (res.ok) {
+      setCashName("");
+      setCashId("");
+      refreshData(activeWs.department.id);
+    }
+  };
+
+  const handleLogoUpload = async (
+    targetType: "school" | "faculty" | "department",
+    file: File
+  ) => {
+    if (!activeWs) return;
+    setLogoStatus(`Extracting & uploading ${targetType} logo to R2...`);
+    const formData = new FormData();
+    formData.append("targetType", targetType);
+    formData.append("departmentId", activeWs.department.id);
+    formData.append("file", file);
+
+    const res = await fetch("/api/logos/process", {
+      method: "POST",
+      body: formData,
+    });
+    if (res.ok) {
+      setLogoStatus(`Updated ${targetType} logo successfully!`);
+      await refreshMe();
+    } else {
+      const json = (await res.json()) as { error?: string };
+      setLogoStatus(json.error || "Logo upload failed.");
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#efefef]">
+        <Navbar />
+        <div className="mx-auto max-w-6xl pt-28 px-6">
+          <div className="h-64 rounded-3xl bg-white/70 animate-pulse" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!user || !activeWs) {
+    return (
+      <div className="min-h-screen bg-[#efefef] text-[#0b0b0b]">
+        <Navbar />
+        <main className="mx-auto max-w-xl px-6 pt-32 pb-20 text-center">
+          <div className="nd-surface-card p-10">
+            <h1 className="nd-title text-3xl">Sign in to manage receipts</h1>
+            <p className="mt-3 text-sm text-neutral-600">
+              Create your school → faculty → department workspace to launch
+              dues/handout links, upload logos, and review Gemini-scanned
+              payment proofs.
+            </p>
+            <div className="mt-7 flex justify-center gap-3">
+              <Link href="/auth" className="nd-pill px-6 py-3">
+                <span>Create workspace / Log in</span>
+              </Link>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[#efefef] text-[#0b0b0b]">
+      <Navbar />
+      <main className="mx-auto max-w-7xl px-[clamp(1rem,3vw,2.5rem)] pt-24 pb-20">
+        {/* Top Bar */}
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <p className="nd-eyebrow text-[#5a31b2]">
+              {activeWs.school.name} · {activeWs.faculty.name}
+            </p>
+            <h1 className="nd-title mt-2 text-[clamp(2rem,4.5vw,3.4rem)]">
+              {activeWs.department.name}
+            </h1>
+            <p className="mt-1 text-xs text-neutral-500">
+              Signed in as {user.fullName} ({activeWs.role})
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {workspaces.length > 1 && (
+              <select
+                value={activeIdx}
+                onChange={(e) => setActiveIdx(Number(e.target.value))}
+                className="rounded-full bg-white px-4 py-2 text-xs font-medium ring-1 ring-black/10"
+              >
+                {workspaces.map((w, i) => (
+                  <option key={w.department.id} value={i}>
+                    {w.department.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            <button
+              type="button"
+              onClick={async () => {
+                await fetch("/api/auth/logout", { method: "POST" });
+                router.push("/auth");
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-medium ring-1 ring-black/8 hover:bg-neutral-50 cursor-pointer"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Log out
+            </button>
+          </div>
+        </div>
+
+        {/* Navigation Tabs */}
+        <div className="mt-8 inline-flex flex-wrap rounded-full bg-white p-1 shadow-xs ring-1 ring-black/8">
+          {[
+            {
+              id: "queue",
+              label: `Review Queue (${pendingSubmissions.length})`,
+            },
+            { id: "campaigns", label: `Dues & Handouts (${campaigns.length})` },
+            { id: "ledger", label: `Issued Receipts (${receipts.length})` },
+            { id: "logos", label: "Logos & Branding" },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() =>
+                setTab(t.id as "queue" | "campaigns" | "ledger" | "logos")
+              }
+              className={`rounded-full px-4 py-2 text-xs font-semibold transition cursor-pointer ${
+                tab === t.id
+                  ? "bg-[#5a31b2] text-white"
+                  : "text-neutral-600 hover:text-[#0b0b0b]"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {/* TAB 1: GEMINI REVIEW QUEUE */}
+        {tab === "queue" && (
+          <section className="mt-8 space-y-4">
+            {submissions.length === 0 ? (
+              <div className="nd-surface-card p-10 text-center">
+                <Sparkles className="mx-auto h-7 w-7 text-[#5a31b2]" />
+                <h2 className="mt-3 text-lg font-semibold">
+                  No payment proofs submitted yet
+                </h2>
+                <p className="mt-1 text-sm text-neutral-500">
+                  Create a faculty due, departmental due, or handout link and
+                  share it with students. Every uploaded receipt is scanned by
+                  Gemini here.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setTab("campaigns")}
+                  className="mt-5 rounded-full bg-[#5a31b2] px-5 py-2.5 text-xs font-semibold text-white cursor-pointer"
+                >
+                  Create payment link
+                </button>
+              </div>
+            ) : (
+              submissions.map((sub) => (
+                <div
+                  key={sub.id}
+                  className="nd-surface-card p-5 sm:p-6 grid gap-5 md:grid-cols-[200px_1fr]"
+                >
+                  <a
+                    href={sub.proofUrl || "#"}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="block overflow-hidden rounded-xl border border-black/10 bg-neutral-100 h-52 md:h-auto"
+                  >
+                    {sub.proofUrl ? (
+                      <img
+                        src={sub.proofUrl}
+                        alt={`Proof from ${sub.studentName}`}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full items-center justify-center text-xs text-neutral-400">
+                        No image
+                      </div>
+                    )}
+                  </a>
+
+                  <div className="flex flex-col justify-between gap-4">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold tracking-[0.04em] ${
+                            VERDICT_STYLE[sub.aiVerdict] ||
+                            "bg-neutral-100 text-neutral-700"
+                          }`}
+                        >
+                          AI: {sub.aiVerdict.replace("_", " ")}
+                        </span>
+                        {sub.duplicateFlag && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-0.5 text-[10px] font-bold text-white">
+                            <AlertTriangle className="h-3 w-3" />
+                            DUPLICATE REF
+                          </span>
+                        )}
+                        <span className="rounded-full bg-black/5 px-2.5 py-0.5 text-[10px] font-semibold">
+                          {sub.status}
+                        </span>
+                      </div>
+
+                      <h3 className="mt-3 text-xl font-semibold">
+                        {sub.studentName}
+                      </h3>
+                      <p className="text-xs font-mono text-neutral-500">
+                        {sub.studentIdType}: {sub.studentId} · {sub.level} ·{" "}
+                        {sub.campaignCourseCode
+                          ? `${sub.campaignCourseCode} — `
+                          : ""}
+                        {sub.campaignTitle} ({formatNaira(sub.campaignAmount)})
+                      </p>
+
+                      {sub.aiScan && (
+                        <div className="mt-3 rounded-xl bg-neutral-50 border border-black/8 p-3.5 text-xs space-y-1">
+                          <p className="font-medium text-[#0b0b0b]">
+                            {sub.aiScan.summary}
+                          </p>
+                          <p className="text-neutral-600">
+                            Detected:{" "}
+                            <span className="font-semibold">
+                              {sub.aiScan.amountDetected != null
+                                ? formatNaira(sub.aiScan.amountDetected)
+                                : "—"}
+                            </span>{" "}
+                            · Ref:{" "}
+                            <span className="font-mono">
+                              {sub.aiScan.transferReference || "—"}
+                            </span>{" "}
+                            · To:{" "}
+                            <span>{sub.aiScan.recipientName || "—"}</span>
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    {sub.status === "PENDING" && (
+                      <div className="flex flex-wrap gap-2.5">
+                        <button
+                          type="button"
+                          disabled={busyId === sub.id}
+                          onClick={() => handleReview(sub.id, "APPROVE")}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
+                        >
+                          <CheckCircle2 className="h-4 w-4" />
+                          Approve & Issue QR Receipt
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === sub.id}
+                          onClick={() => handleReview(sub.id, "REJECT")}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 cursor-pointer"
+                        >
+                          <XCircle className="h-4 w-4" />
+                          Reject
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </section>
+        )}
+
+        {/* TAB 2: CAMPAIGNS (FACULTY DUES, DEPT DUES, HANDOUTS) */}
+        {tab === "campaigns" && (
+          <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.15fr] items-start">
+            <form
+              onSubmit={handleCreateCampaign}
+              className="nd-surface-card p-6 sm:p-8 space-y-4"
+            >
+              <h2 className="text-lg font-semibold flex items-center gap-2">
+                <Plus className="h-4 w-4 text-[#5a31b2]" />
+                Create Dues or Handout Link
+              </h2>
+              <select
+                value={cat}
+                onChange={(e) =>
+                  setCat(
+                    e.target.value as
+                      | "faculty_due"
+                      | "departmental_due"
+                      | "handout"
+                  )
+                }
+                className="w-full rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm"
+              >
+                <option value="faculty_due">Faculty Due</option>
+                <option value="departmental_due">Departmental Due</option>
+                <option value="handout">Class Rep Handout</option>
+              </select>
+
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  value={courseCode}
+                  onChange={(e) => setCourseCode(e.target.value)}
+                  placeholder="Course code (optional)"
+                  className="rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm"
+                />
+                <input
+                  type="text"
+                  value={level}
+                  onChange={(e) => setLevel(e.target.value)}
+                  placeholder="Level (e.g. All Levels)"
+                  className="rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-[1fr_140px] gap-3">
+                <input
+                  type="text"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Title (e.g. Annual Departmental Dues)"
+                  className="rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm"
+                />
+                <input
+                  type="number"
+                  required
+                  min={100}
+                  value={amount}
+                  onChange={(e) => setAmount(Number(e.target.value) || 0)}
+                  placeholder="Amount (₦)"
+                  className="rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm font-semibold"
+                />
+              </div>
+
+              <div className="pt-2 border-t border-black/8 space-y-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-neutral-400">
+                  Destination Bank Account (Gemini checks against this)
+                </p>
+                <input
+                  type="text"
+                  required
+                  value={bankName}
+                  onChange={(e) => setBankName(e.target.value)}
+                  placeholder="Bank name (e.g. OPay, GTBank, Access)"
+                  className="w-full rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm"
+                />
+                <div className="grid grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    required
+                    value={accountNumber}
+                    onChange={(e) => setAccountNumber(e.target.value)}
+                    placeholder="Account number"
+                    className="rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm font-mono"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={accountName}
+                    onChange={(e) => setAccountName(e.target.value)}
+                    placeholder="Account name"
+                    className="rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                className="w-full rounded-full bg-[#5a31b2] py-3 text-sm font-semibold text-white hover:bg-[#4f2aa1] cursor-pointer"
+              >
+                Create public submission link
+              </button>
+            </form>
+
+            <div className="space-y-3">
+              {campaigns.length === 0 ? (
+                <div className="nd-surface-card p-8 text-center text-sm text-neutral-500">
+                  No payment links created yet.
+                </div>
+              ) : (
+                campaigns.map((c) => {
+                  const linkPath = `/c/${c.slug}`;
+                  return (
+                    <div key={c.id} className="nd-surface-card p-5 space-y-2">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <span className="rounded-full bg-[#f4f1fb] px-2.5 py-0.5 text-[10px] font-bold text-[#5a31b2]">
+                            {c.badgeLabel}
+                          </span>
+                          <h3 className="mt-2 font-semibold">
+                            {c.courseCode ? `${c.courseCode} — ` : ""}
+                            {c.title}
+                          </h3>
+                          <p className="text-xs text-neutral-500">
+                            {formatNaira(Number(c.amount))} · {c.level} ·{" "}
+                            {c.bankName} {c.accountNumber}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await navigator.clipboard.writeText(
+                              `${window.location.origin}${linkPath}`
+                            );
+                            setCopiedSlug(c.slug);
+                            setTimeout(() => setCopiedSlug(null), 1800);
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-black/5 px-3 py-1.5 text-xs font-semibold hover:bg-black/10 cursor-pointer shrink-0"
+                        >
+                          {copiedSlug === c.slug ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-600" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                          {copiedSlug === c.slug ? "Copied" : "Copy link"}
+                        </button>
+                      </div>
+                      <Link
+                        href={linkPath}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[#5a31b2] hover:underline"
+                      >
+                        Open student upload page
+                        <ExternalLink className="h-3 w-3" />
+                      </Link>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: ISSUED RECEIPTS + MANUAL CASH ENTRY */}
+        {tab === "ledger" && (
+          <div className="mt-8 space-y-6">
+            {campaigns.length > 0 && (
+              <form
+                onSubmit={handleManualCash}
+                className="nd-surface-card p-5 grid gap-3 sm:grid-cols-6 items-end"
+              >
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-semibold text-neutral-500 mb-1">
+                    Manual Cash Entry
+                  </label>
+                  <select
+                    value={cashCampaignId}
+                    onChange={(e) => setCashCampaignId(e.target.value)}
+                    className="w-full rounded-xl border border-black/10 bg-[#f7f7f7] px-3 py-2 text-xs"
+                  >
+                    {campaigns.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.courseCode ? `${c.courseCode} — ` : ""}
+                        {c.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <input
+                  type="text"
+                  required
+                  value={cashName}
+                  onChange={(e) => setCashName(e.target.value)}
+                  placeholder="Student name"
+                  className="rounded-xl border border-black/10 bg-[#f7f7f7] px-3 py-2 text-xs"
+                />
+                <div className="flex gap-1.5">
+                  <select
+                    value={cashIdType}
+                    onChange={(e) =>
+                      setCashIdType(e.target.value as "Matric" | "JAMB")
+                    }
+                    className="w-20 rounded-xl border border-black/10 bg-[#f7f7f7] px-2 py-2 text-xs"
+                  >
+                    <option value="Matric">Matric</option>
+                    <option value="JAMB">JAMB</option>
+                  </select>
+                  <input
+                    type="text"
+                    required
+                    value={cashId}
+                    onChange={(e) => setCashId(e.target.value)}
+                    placeholder="ID no"
+                    className="flex-1 min-w-0 rounded-xl border border-black/10 bg-[#f7f7f7] px-2.5 py-2 text-xs font-mono"
+                  />
+                </div>
+                <input
+                  type="text"
+                  value={cashLevel}
+                  onChange={(e) => setCashLevel(e.target.value)}
+                  placeholder="Level"
+                  className="rounded-xl border border-black/10 bg-[#f7f7f7] px-3 py-2 text-xs"
+                />
+                <button
+                  type="submit"
+                  className="rounded-full bg-[#0b0b0b] py-2 text-xs font-semibold text-white cursor-pointer"
+                >
+                  Issue Cash Slip
+                </button>
+              </form>
+            )}
+
+            <div className="nd-surface-card overflow-hidden">
+              <div className="p-4 border-b border-black/8 flex items-center gap-2">
+                <Search className="h-4 w-4 text-neutral-400" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search issued receipts..."
+                  className="flex-1 bg-transparent text-xs outline-none"
+                />
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-neutral-50 text-[11px] font-semibold uppercase tracking-[0.06em] text-neutral-500">
+                    <tr>
+                      <th className="px-5 py-3">Code</th>
+                      <th className="px-5 py-3">Student</th>
+                      <th className="px-5 py-3">ID</th>
+                      <th className="px-5 py-3">Purpose</th>
+                      <th className="px-5 py-3">Amount</th>
+                      <th className="px-5 py-3">Status</th>
+                      <th className="px-5 py-3 text-right">Links</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-black/6">
+                    {filteredReceipts.map((r) => (
+                      <tr key={r.code}>
+                        <td className="px-5 py-3 font-mono text-xs font-semibold">
+                          {r.code}
+                        </td>
+                        <td className="px-5 py-3">
+                          <p className="font-medium text-xs">{r.studentName}</p>
+                          <p className="text-[10px] text-neutral-500">
+                            {paymentMethodLabel(r.paymentMethod)}
+                          </p>
+                        </td>
+                        <td className="px-5 py-3 font-mono text-xs">
+                          {r.studentId}
+                        </td>
+                        <td className="px-5 py-3 text-xs max-w-[200px] truncate">
+                          {r.purpose}
+                        </td>
+                        <td className="px-5 py-3 text-xs font-medium tabular-nums">
+                          {formatNaira(r.amount)}
+                        </td>
+                        <td className="px-5 py-3">
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                              STATUS_STYLE[r.status] || "bg-neutral-100"
+                            }`}
+                          >
+                            {r.status}
+                          </span>
+                        </td>
+                        <td className="px-5 py-3">
+                          <div className="flex justify-end gap-1.5">
+                            <Link
+                              href={`/receipt/${r.code}`}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/5 hover:bg-black/10"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </Link>
+                            <Link
+                              href={`/verify/${r.code}`}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#f4f1fb] text-[#5a31b2]"
+                            >
+                              <QrCode className="h-3.5 w-3.5" />
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                    {filteredReceipts.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={7}
+                          className="px-5 py-10 text-center text-xs text-neutral-500"
+                        >
+                          No issued receipts yet.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 4: LOGOS & BRANDING (AUTO-EXTRACT -> CLOUDFLARE R2) */}
+        {tab === "logos" && (
+          <section className="mt-8 space-y-4">
+            {logoStatus && (
+              <div className="rounded-xl bg-[#f4f1fb] px-4 py-3 text-xs font-medium text-[#5a31b2]">
+                {logoStatus}
+              </div>
+            )}
+            <div className="grid gap-4 md:grid-cols-3">
+              {[
+                {
+                  type: "school" as const,
+                  title: "School / University Logo",
+                  name: activeWs.school.name,
+                  url: activeWs.school.logoUrl,
+                },
+                {
+                  type: "faculty" as const,
+                  title: "Faculty Logo",
+                  name: activeWs.faculty.name,
+                  url: activeWs.faculty.logoUrl,
+                },
+                {
+                  type: "department" as const,
+                  title: "Department / Association Logo",
+                  name: activeWs.department.name,
+                  url: activeWs.department.logoUrl,
+                },
+              ].map((slot) => (
+                <div
+                  key={slot.type}
+                  className="nd-surface-card p-6 flex flex-col items-center text-center"
+                >
+                  <div className="h-28 w-28 rounded-full border border-black/10 bg-neutral-50 flex items-center justify-center overflow-hidden p-2">
+                    {slot.url ? (
+                      <img
+                        src={slot.url}
+                        alt={slot.title}
+                        className="h-full w-full object-contain"
+                      />
+                    ) : (
+                      <ImagePlus className="h-8 w-8 text-neutral-300" />
+                    )}
+                  </div>
+                  <h3 className="mt-4 text-sm font-semibold">{slot.title}</h3>
+                  <p className="mt-1 text-xs text-neutral-500">{slot.name}</p>
+                  <label className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#5a31b2] px-4 py-2 text-xs font-semibold text-white cursor-pointer hover:bg-[#4f2aa1]">
+                    <ImagePlus className="h-3.5 w-3.5" />
+                    Upload & extract
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="sr-only"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) handleLogoUpload(slot.type, f);
+                      }}
+                    />
+                  </label>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-neutral-500">
+              Uploaded crests are automatically trimmed, white-background
+              extracted into transparent PNGs with <code>sharp</code>, and saved
+              to Cloudflare R2 under <code>deptage/logos/</code>.
+            </p>
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}
