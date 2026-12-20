@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -679,7 +679,7 @@ export default function DashboardPage() {
                   {activeWs.department.name}
                 </p>
                 <p className="mt-0.5 text-[11px] text-neutral-600 truncate">
-                  {activeWs.school.shortName} · {activeWs.faculty.name}
+                  {activeWs.school.shortName} Â· {activeWs.faculty.name}
                 </p>
                 <p className="mt-2 text-[11px] font-medium text-[#5a31b2]">
                   {user.fullName} ({activeWs.role})
@@ -794,7 +794,7 @@ export default function DashboardPage() {
         {/* Clean Page Header */}
         <div className="flex flex-col gap-1">
           <p className="nd-eyebrow text-[#5a31b2]">
-            {activeWs.school.name} · {activeWs.faculty.name}
+            {activeWs.school.name} Â· {activeWs.faculty.name}
           </p>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h1 className="nd-title mt-1 text-[clamp(2rem,4.5vw,3.3rem)]">
@@ -813,138 +813,6 @@ export default function DashboardPage() {
           <div className="mt-5 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-semibold text-emerald-800">
             {toast}
           </div>
-        )}
-
-        {/* TAB 1: GEMINI REVIEW QUEUE */}
-        {tab === "queue" && (
-          <section className="mt-8 space-y-4">
-            {submissions.length === 0 ? (
-              <div className="nd-surface-card p-10 text-center">
-                <Sparkles className="mx-auto h-7 w-7 text-[#5a31b2]" />
-                <h2 className="mt-3 text-lg font-semibold">
-                  No payment proofs submitted yet
-                </h2>
-                <p className="mt-1 text-sm text-neutral-500">
-                  Create a faculty due, departmental due, or handout link and
-                  share it with students. Every uploaded receipt is
-                  automatically pre-checked here.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setTab("campaigns")}
-                  className="mt-5 rounded-full bg-[#5a31b2] px-5 py-2.5 text-xs font-semibold text-white cursor-pointer"
-                >
-                  Create payment link
-                </button>
-              </div>
-            ) : (
-              submissions.map((sub) => (
-                <div
-                  key={sub.id}
-                  className="nd-surface-card p-5 sm:p-6 grid gap-5 md:grid-cols-[200px_1fr]"
-                >
-                  <a
-                    href={sub.proofUrl || "#"}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="block overflow-hidden rounded-xl border border-black/10 bg-neutral-100 h-52 md:h-auto"
-                  >
-                    {sub.proofUrl ? (
-                      <img
-                        src={sub.proofUrl}
-                        alt={`Proof from ${sub.studentName}`}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full items-center justify-center text-xs text-neutral-400">
-                        No image
-                      </div>
-                    )}
-                  </a>
-
-                  <div className="flex flex-col justify-between gap-4">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold tracking-[0.04em] ${
-                            VERDICT_STYLE[sub.aiVerdict] ||
-                            "bg-neutral-100 text-neutral-700"
-                          }`}
-                        >
-                          AI: {sub.aiVerdict.replace("_", " ")}
-                        </span>
-                        {sub.duplicateFlag && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-red-600 px-2.5 py-0.5 text-[10px] font-bold text-white">
-                            <AlertTriangle className="h-3 w-3" />
-                            DUPLICATE REF
-                          </span>
-                        )}
-                        <span className="rounded-full bg-black/5 px-2.5 py-0.5 text-[10px] font-semibold">
-                          {sub.status}
-                        </span>
-                      </div>
-
-                      <h3 className="mt-3 text-xl font-semibold">
-                        {sub.studentName}
-                      </h3>
-                      <p className="text-xs font-mono text-neutral-500">
-                        {sub.studentIdType}: {sub.studentId} · {sub.level} ·{" "}
-                        {sub.campaignCourseCode
-                          ? `${sub.campaignCourseCode} — `
-                          : ""}
-                        {sub.campaignTitle} ({formatNaira(sub.campaignAmount)})
-                      </p>
-
-                      {sub.aiScan && (
-                        <div className="mt-3 rounded-xl bg-neutral-50 border border-black/8 p-3.5 text-xs space-y-1">
-                          <p className="font-medium text-[#0b0b0b]">
-                            {sub.aiScan.summary}
-                          </p>
-                          <p className="text-neutral-600">
-                            Detected:{" "}
-                            <span className="font-semibold">
-                              {sub.aiScan.amountDetected != null
-                                ? formatNaira(sub.aiScan.amountDetected)
-                                : "—"}
-                            </span>{" "}
-                            · Ref:{" "}
-                            <span className="font-mono">
-                              {sub.aiScan.transferReference || "—"}
-                            </span>{" "}
-                            · To:{" "}
-                            <span>{sub.aiScan.recipientName || "—"}</span>
-                          </p>
-                        </div>
-                      )}
-                    </div>
-
-                    {sub.status === "PENDING" && (
-                      <div className="flex flex-wrap gap-2.5">
-                        <button
-                          type="button"
-                          disabled={busyId === sub.id}
-                          onClick={() => handleReview(sub.id, "APPROVE")}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-5 py-2 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
-                        >
-                          <CheckCircle2 className="h-4 w-4" />
-                          Approve & Issue QR Receipt
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busyId === sub.id}
-                          onClick={() => handleReview(sub.id, "REJECT")}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 hover:bg-red-100 cursor-pointer"
-                        >
-                          <XCircle className="h-4 w-4" />
-                          Reject
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))
-            )}
-          </section>
         )}
 
         {/* TAB 2: CAMPAIGNS (FACULTY DUES, DEPT DUES, HANDOUTS) */}
@@ -1012,7 +880,7 @@ export default function DashboardPage() {
                   </label>
                   <div className="flex items-center rounded-xl border border-black/10 bg-[#f7f7f7] px-3">
                     <span className="text-sm font-semibold text-neutral-500 mr-1">
-                      ₦
+                      â‚¦
                     </span>
                     <input
                       type="number"
@@ -1082,11 +950,11 @@ export default function DashboardPage() {
                             {c.badgeLabel}
                           </span>
                           <h3 className="mt-2 font-semibold">
-                            {c.courseCode ? `${c.courseCode} — ` : ""}
+                            {c.courseCode ? `${c.courseCode} â€” ` : ""}
                             {c.title}
                           </h3>
                           <p className="text-xs text-neutral-500">
-                            {formatNaira(Number(c.amount))} · {c.level} ·{" "}
+                            {formatNaira(Number(c.amount))} Â· {c.level} Â·{" "}
                             {c.bankName} {c.accountNumber}
                           </p>
                         </div>
@@ -1143,7 +1011,7 @@ export default function DashboardPage() {
                   >
                     {campaigns.map((c) => (
                       <option key={c.id} value={c.id}>
-                        {c.courseCode ? `${c.courseCode} — ` : ""}
+                        {c.courseCode ? `${c.courseCode} â€” ` : ""}
                         {c.title}
                       </option>
                     ))}
@@ -1223,7 +1091,7 @@ export default function DashboardPage() {
                     <div>
                       <p className="text-sm font-semibold">{r.studentName}</p>
                       <p className="text-[11px] font-mono text-neutral-500">
-                        {r.studentId} · {paymentMethodLabel(r.paymentMethod)}
+                        {r.studentId} Â· {paymentMethodLabel(r.paymentMethod)}
                       </p>
                       <p className="mt-1 text-xs text-neutral-700 truncate">
                         {r.purpose}
