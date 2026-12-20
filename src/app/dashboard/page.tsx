@@ -108,9 +108,11 @@ const STATUS_STYLE: Record<string, string> = {
 export default function DashboardPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
-  const [user, setUser] = useState<{ fullName: string; email: string } | null>(
-    null
-  );
+  const [user, setUser] = useState<{
+    fullName: string;
+    email: string;
+    defaultRole?: string;
+  } | null>(null);
   const [workspaces, setWorkspaces] = useState<WorkspaceInfo[]>([]);
   const [activeIdx, setActiveIdx] = useState(0);
   const [tab, setTab] = useState<"queue" | "campaigns" | "ledger" | "logos">(
@@ -123,6 +125,7 @@ export default function DashboardPage() {
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const [logoStatus, setLogoStatus] = useState<string | null>(null);
 
   // Create campaign form
@@ -162,10 +165,18 @@ export default function DashboardPage() {
   const refreshMe = async () => {
     const res = await fetch("/api/auth/me");
     const json = (await res.json()) as {
-      user: { fullName: string; email: string } | null;
+      user: { fullName: string; email: string; defaultRole?: string } | null;
       workspaces: WorkspaceInfo[];
     };
     setUser(json.user);
+    if (
+      json.user?.defaultRole === "admin" ||
+      json.user?.defaultRole === "exco" ||
+      json.user?.defaultRole === "class_rep" ||
+      json.user?.defaultRole === "student"
+    ) {
+      setWsRole(json.user.defaultRole);
+    }
     setWorkspaces(json.workspaces || []);
     setLoading(false);
   };
@@ -253,6 +264,8 @@ export default function DashboardPage() {
       setBankName("");
       setAccountNumber("");
       setAccountName("");
+      setToast("Payment link created! Share it with your students.");
+      setTimeout(() => setToast(null), 3500);
       refreshData(activeWs.department.id);
     }
   };
@@ -274,8 +287,15 @@ export default function DashboardPage() {
       }),
     });
     if (res.ok) {
+      const json = (await res.json()) as { receipt?: { code?: string } };
       setCashName("");
       setCashId("");
+      setToast(
+        json.receipt?.code
+          ? `Cash receipt ${json.receipt.code} issued!`
+          : "Cash receipt issued!"
+      );
+      setTimeout(() => setToast(null), 3500);
       refreshData(activeWs.department.id);
     }
   };
@@ -567,7 +587,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="mt-8 inline-flex flex-wrap rounded-full bg-white p-1 shadow-xs ring-1 ring-black/8">
+        <div className="mt-8 flex max-w-full overflow-x-auto rounded-full bg-white p-1 shadow-xs ring-1 ring-black/8">
           {[
             {
               id: "queue",
@@ -583,7 +603,7 @@ export default function DashboardPage() {
               onClick={() =>
                 setTab(t.id as "queue" | "campaigns" | "ledger" | "logos")
               }
-              className={`rounded-full px-4 py-2 text-xs font-semibold transition cursor-pointer ${
+              className={`rounded-full px-4 py-2 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
                 tab === t.id
                   ? "bg-[#5a31b2] text-white"
                   : "text-neutral-600 hover:text-[#0b0b0b]"
@@ -593,6 +613,12 @@ export default function DashboardPage() {
             </button>
           ))}
         </div>
+
+        {toast && (
+          <div className="mt-4 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-semibold text-emerald-800">
+            {toast}
+          </div>
+        )}
 
         {/* TAB 1: GEMINI REVIEW QUEUE */}
         {tab === "queue" && (
@@ -793,7 +819,7 @@ export default function DashboardPage() {
 
               <div className="pt-2 border-t border-black/8 space-y-3">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-neutral-400">
-                  Destination Bank Account (Gemini checks against this)
+                  Destination Bank Account (used to verify transfers)
                 </p>
                 <input
                   type="text"
@@ -1016,12 +1042,16 @@ export default function DashboardPage() {
                           <div className="flex justify-end gap-1.5">
                             <Link
                               href={`/receipt/${r.code}`}
+                              aria-label={`View receipt ${r.code}`}
+                              title="View receipt"
                               className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/5 hover:bg-black/10"
                             >
                               <ExternalLink className="h-3.5 w-3.5" />
                             </Link>
                             <Link
                               href={`/verify/${r.code}`}
+                              aria-label={`Verify receipt ${r.code}`}
+                              title="Verify online"
                               className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#f4f1fb] text-[#5a31b2]"
                             >
                               <QrCode className="h-3.5 w-3.5" />
@@ -1110,9 +1140,8 @@ export default function DashboardPage() {
               ))}
             </div>
             <p className="text-xs text-neutral-500">
-              Uploaded crests are automatically trimmed, white-background
-              extracted into transparent PNGs with <code>sharp</code>, and saved
-              to Cloudflare R2 under <code>deptage/logos/</code>.
+              Uploaded crests are automatically trimmed and normalized into
+              crisp transparent PNGs for your receipts.
             </p>
           </section>
         )}

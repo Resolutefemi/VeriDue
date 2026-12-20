@@ -260,7 +260,11 @@ export default function AuthPage() {
                 minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Min. 6 characters"
+                placeholder={
+                  mode === "register"
+                    ? "Min. 6 characters"
+                    : "Enter your password"
+                }
                 className="w-full rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm outline-none focus:border-[#5a31b2]"
               />
             </div>

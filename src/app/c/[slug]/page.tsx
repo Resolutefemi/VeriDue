@@ -330,7 +330,7 @@ export default function PublicCampaignSubmitPage() {
                     : "Upload transfer receipt screenshot"}
                 </p>
                 <p className="mt-1 text-xs text-neutral-500">
-                  PNG, JPG, WebP, or PDF · Automatically scanned by Gemini
+                  PNG, JPG, WebP, or PDF · Automatically pre-checked for faster approval
                 </p>
                 <input
                   type="file"

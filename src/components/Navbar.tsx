@@ -10,7 +10,6 @@ const NAV_ITEMS = [
   { label: "Home", href: "/" },
   { label: "Features", href: "/#features" },
   { label: "Verify", href: "/verify/lookup" },
-  { label: "Dashboard", href: "/dashboard" },
 ];
 
 export function Navbar() {

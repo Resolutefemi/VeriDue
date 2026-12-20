@@ -902,7 +902,7 @@ export function LandingPage() {
                 heading: "RESOURCES",
                 links: [
                   { label: "How it works", href: "/#features" },
-                  { label: "Supabase Schema", href: "/dashboard" },
+                  { label: "Verify Receipt", href: "/verify/lookup" },
                   { label: "Support", href: "mailto:hello@deptage.app" },
                 ],
               },

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { departments, faculties, memberships, schools } from "@/db/schema";
+import { departments, faculties, memberships, schools, users } from "@/db/schema";
 import { getSessionUser } from "@/lib/auth";
 import { assetUrl } from "@/lib/r2";
 
@@ -12,6 +12,12 @@ export async function GET() {
   }
 
   const db = getDb();
+  const [dbUser] = await db
+    .select({ defaultRole: users.defaultRole })
+    .from(users)
+    .where(eq(users.id, user.id))
+    .limit(1);
+
   const rows = await db
     .select({
       membershipId: memberships.id,
@@ -42,5 +48,8 @@ export async function GET() {
     },
   }));
 
-  return NextResponse.json({ user, workspaces });
+  return NextResponse.json({
+    user: { ...user, defaultRole: dbUser?.defaultRole || "student" },
+    workspaces,
+  });
 }

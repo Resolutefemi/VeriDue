@@ -340,7 +340,7 @@ export function ReceiptCard({
               ID: {receipt.code}
             </p>
             <p className="mt-0.5 text-[10px] text-neutral-400">
-              deptage.app/verify
+              deptage.renance.app/verify
             </p>
           </div>
         </div>
