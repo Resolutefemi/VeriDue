@@ -18,6 +18,10 @@ import {
   XCircle,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
+import {
+  InstitutionPicker,
+  type InstitutionOption,
+} from "@/components/InstitutionPicker";
 import { formatNaira, paymentMethodLabel } from "@/lib/format";
 
 interface WorkspaceInfo {
@@ -140,6 +144,15 @@ export default function DashboardPage() {
   const [cashId, setCashId] = useState("");
   const [cashLevel, setCashLevel] = useState("200 Level");
   const [cashDeptCode, setCashDeptCode] = useState("");
+
+  // In-app workspace setup (for newly registered users with no workspace yet)
+  const [selectedSchool, setSelectedSchool] = useState<InstitutionOption | null>(null);
+  const [wsFaculty, setWsFaculty] = useState("");
+  const [wsDept, setWsDept] = useState("");
+  const [wsAddress, setWsAddress] = useState("");
+  const [wsHeader, setWsHeader] = useState("");
+  const [wsError, setWsError] = useState<string | null>(null);
+  const [wsSubmitting, setWsSubmitting] = useState(false);
 
   const activeWs = workspaces[activeIdx] ?? null;
 
@@ -299,7 +312,7 @@ export default function DashboardPage() {
     );
   }
 
-  if (!user || !activeWs) {
+  if (!user) {
     return (
       <div className="min-h-screen bg-[#efefef] text-[#0b0b0b]">
         <Navbar />
@@ -307,16 +320,173 @@ export default function DashboardPage() {
           <div className="nd-surface-card p-10">
             <h1 className="nd-title text-3xl">Sign in to manage receipts</h1>
             <p className="mt-3 text-sm text-neutral-600">
-              Create your school → faculty → department workspace to launch
-              dues/handout links, upload logos, and review Gemini-scanned
-              payment proofs.
+              Sign in or create an account to set up your school, faculty, and
+              department workspace.
             </p>
             <div className="mt-7 flex justify-center gap-3">
               <Link href="/auth" className="nd-pill px-6 py-3">
-                <span>Create workspace / Log in</span>
+                <span>Create account / Log in</span>
               </Link>
             </div>
           </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (!activeWs) {
+    const handleCreateWorkspace = async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!selectedSchool) {
+        setWsError("Please select your institution from the list.");
+        return;
+      }
+      setWsError(null);
+      setWsSubmitting(true);
+      const res = await fetch("/api/workspaces", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          schoolName: selectedSchool.name,
+          schoolShortName: selectedSchool.short,
+          schoolAddress:
+            wsAddress.trim() ||
+            `${selectedSchool.name}, ${selectedSchool.state} State, Nigeria`,
+          facultyName: wsFaculty,
+          departmentName: wsDept,
+          receiptHeader: wsHeader || wsDept,
+          chapterLabel: `${selectedSchool.short} CHAPTER`,
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setWsError(json.error || "Could not create workspace.");
+        setWsSubmitting(false);
+        return;
+      }
+      await refreshMe();
+      setWsSubmitting(false);
+    };
+
+    return (
+      <div className="min-h-screen bg-[#efefef] text-[#0b0b0b]">
+        <Navbar />
+        <main className="mx-auto max-w-2xl px-[clamp(1rem,3vw,2.5rem)] pt-28 pb-20">
+          <div className="mb-7">
+            <p className="nd-eyebrow text-[#5a31b2]">
+              Welcome, {user.fullName}
+            </p>
+            <h1 className="nd-title mt-2 text-[clamp(2.1rem,4.8vw,3.3rem)]">
+              Set up your department.
+            </h1>
+            <p className="mt-2 text-sm text-neutral-600">
+              Pick from all 1,100+ tertiary institutions and add your faculty
+              and department to start issuing verifiable receipts.
+            </p>
+          </div>
+
+          <form
+            onSubmit={handleCreateWorkspace}
+            className="nd-surface-card p-6 sm:p-8 space-y-5"
+          >
+            {wsError && (
+              <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs font-medium text-red-700">
+                {wsError}
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                Institution (University / Polytechnic / College)
+              </label>
+              <InstitutionPicker
+                value={selectedSchool}
+                onSelect={(inst) => {
+                  setSelectedSchool(inst);
+                  if (!wsAddress) {
+                    setWsAddress(`${inst.name}, ${inst.state} State, Nigeria`);
+                  }
+                }}
+              />
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                  Faculty / School
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={wsFaculty}
+                  onChange={(e) => setWsFaculty(e.target.value)}
+                  placeholder="e.g. Faculty of Engineering"
+                  className="w-full rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm outline-none focus:border-[#5a31b2]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                  Department / Association
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={wsDept}
+                  onChange={(e) => setWsDept(e.target.value)}
+                  placeholder="e.g. Civil Engineering"
+                  className="w-full rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm outline-none focus:border-[#5a31b2]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                Receipt Header Title (optional)
+              </label>
+              <input
+                type="text"
+                value={wsHeader}
+                onChange={(e) => setWsHeader(e.target.value)}
+                placeholder="Defaults to your department/association name"
+                className="w-full rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm outline-none focus:border-[#5a31b2]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                Campus Address (printed on receipts)
+              </label>
+              <input
+                type="text"
+                value={wsAddress}
+                onChange={(e) => setWsAddress(e.target.value)}
+                placeholder="Auto-filled from your selected institution"
+                className="w-full rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm outline-none focus:border-[#5a31b2]"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  await fetch("/api/auth/logout", { method: "POST" });
+                  router.push("/auth");
+                }}
+                className="text-xs font-medium text-neutral-500 hover:text-[#0b0b0b] cursor-pointer"
+              >
+                Sign out
+              </button>
+              <button
+                type="submit"
+                disabled={wsSubmitting}
+                className="nd-pill px-6 py-3"
+              >
+                <span>
+                  {wsSubmitting ? "Creating workspace..." : "Launch workspace"}
+                </span>
+              </button>
+            </div>
+          </form>
         </main>
       </div>
     );

@@ -24,7 +24,11 @@ export async function POST(req: Request) {
       .where(eq(users.email, email))
       .limit(1);
 
-    if (!user || !(await verifyPassword(password, user.passwordHash))) {
+    if (
+      !user ||
+      !user.passwordHash ||
+      !(await verifyPassword(password, user.passwordHash))
+    ) {
       return NextResponse.json(
         { error: "Invalid email or password." },
         { status: 401 }

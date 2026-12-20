@@ -1,30 +1,92 @@
 "use client";
 
+import Script from "next/script";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
+
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        id: {
+          initialize: (opts: {
+            client_id: string;
+            callback: (res: { credential?: string }) => void;
+          }) => void;
+          renderButton: (
+            el: HTMLElement,
+            opts: Record<string, string | number>
+          ) => void;
+        };
+      };
+    };
+  }
+}
+
+const GOOGLE_CLIENT_ID =
+  process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
+  "850087098854-pni8gohld0isi8v8nhhnlcl5fuvi77q4.apps.googleusercontent.com";
 
 export default function AuthPage() {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "register">("register");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [gsiReady, setGsiReady] = useState(false);
+  const googleBtnRef = useRef<HTMLDivElement | null>(null);
 
-  // Login fields
+  const [fullName, setFullName] = useState("");
+  const [role, setRole] = useState<"admin" | "exco" | "class_rep">("admin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  // Registration hierarchy fields
-  const [fullName, setFullName] = useState("");
-  const [role, setRole] = useState<"admin" | "exco" | "class_rep">("admin");
-  const [schoolName, setSchoolName] = useState("");
-  const [schoolShortName, setSchoolShortName] = useState("");
-  const [schoolAddress, setSchoolAddress] = useState("");
-  const [facultyName, setFacultyName] = useState("");
-  const [departmentName, setDepartmentName] = useState("");
-  const [departmentShortName, setDepartmentShortName] = useState("");
-  const [receiptHeader, setReceiptHeader] = useState("");
+  const handleGoogleCredential = useCallback(
+    async (credential: string) => {
+      setError(null);
+      setLoading(true);
+      try {
+        const res = await fetch("/api/auth/google", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ credential, role }),
+        });
+        const data = (await res.json()) as { error?: string };
+        if (!res.ok) {
+          setError(data.error || "Google sign-in failed.");
+          setLoading(false);
+          return;
+        }
+        router.push("/dashboard");
+        router.refresh();
+      } catch {
+        setError("Network error during Google sign-in.");
+        setLoading(false);
+      }
+    },
+    [role, router]
+  );
+
+  useEffect(() => {
+    if (!gsiReady || !window.google || !googleBtnRef.current) return;
+    googleBtnRef.current.innerHTML = "";
+    window.google.accounts.id.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      callback: (response) => {
+        if (response.credential) {
+          handleGoogleCredential(response.credential);
+        }
+      },
+    });
+    window.google.accounts.id.renderButton(googleBtnRef.current, {
+      theme: "outline",
+      size: "large",
+      shape: "pill",
+      width: 340,
+      text: mode === "register" ? "signup_with" : "signin_with",
+    });
+  }, [gsiReady, mode, handleGoogleCredential]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,19 +98,7 @@ export default function AuthPage() {
       const payload =
         mode === "login"
           ? { email, password }
-          : {
-              fullName,
-              email,
-              password,
-              role,
-              schoolName,
-              schoolShortName,
-              schoolAddress,
-              facultyName,
-              departmentName,
-              departmentShortName,
-              receiptHeader: receiptHeader || departmentName,
-            };
+          : { fullName, role, email, password };
 
       const res = await fetch(endpoint, {
         method: "POST",
@@ -72,24 +122,35 @@ export default function AuthPage() {
 
   return (
     <div className="min-h-screen bg-[#efefef] text-[#0b0b0b]">
+      <Script
+        src="https://accounts.google.com/gsi/client"
+        strategy="afterInteractive"
+        onLoad={() => setGsiReady(true)}
+      />
       <Navbar />
-      <main className="mx-auto max-w-2xl px-[clamp(1rem,3vw,2.5rem)] pt-24 pb-20">
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="nd-eyebrow text-[#5a31b2]">Workspace Access</p>
-            <h1 className="nd-title mt-2 text-[clamp(2.2rem,5vw,3.4rem)]">
-              {mode === "register" ? "Create workspace." : "Welcome back."}
-            </h1>
-          </div>
+      <main className="mx-auto max-w-md px-[clamp(1rem,3vw,2.5rem)] pt-28 pb-20">
+        <div className="mb-7 text-center">
+          <p className="nd-eyebrow text-[#5a31b2]">deptage account</p>
+          <h1 className="nd-title mt-2 text-[clamp(2.2rem,5vw,3.1rem)]">
+            {mode === "register" ? "Create account." : "Welcome back."}
+          </h1>
+          <p className="mt-2 text-sm text-neutral-600">
+            {mode === "register"
+              ? "You’ll choose your school, faculty, and department inside the app."
+              : "Sign in to manage receipts and payment proofs."}
+          </p>
+        </div>
 
-          <div className="inline-flex rounded-full bg-white p-1 ring-1 ring-black/8">
+        <div className="nd-surface-card p-6 sm:p-8 space-y-5">
+          {/* Mode Switch */}
+          <div className="grid grid-cols-2 rounded-full bg-neutral-100 p-1">
             <button
               type="button"
               onClick={() => {
                 setMode("register");
                 setError(null);
               }}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold cursor-pointer ${
+              className={`rounded-full py-2 text-xs font-semibold cursor-pointer ${
                 mode === "register"
                   ? "bg-[#5a31b2] text-white"
                   : "text-neutral-600"
@@ -103,7 +164,7 @@ export default function AuthPage() {
                 setMode("login");
                 setError(null);
               }}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold cursor-pointer ${
+              className={`rounded-full py-2 text-xs font-semibold cursor-pointer ${
                 mode === "login"
                   ? "bg-[#0b0b0b] text-white"
                   : "text-neutral-600"
@@ -112,34 +173,41 @@ export default function AuthPage() {
               Log in
             </button>
           </div>
-        </div>
 
-        <form
-          onSubmit={handleSubmit}
-          className="nd-surface-card p-6 sm:p-8 space-y-5"
-        >
           {error && (
             <div className="rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-xs font-medium text-red-700">
               {error}
             </div>
           )}
 
-          {mode === "register" && (
-            <>
-              <div className="grid sm:grid-cols-[1fr_160px] gap-4">
+          {/* Google Identity Services Button */}
+          <div className="flex justify-center min-h-[44px]" ref={googleBtnRef} />
+
+          <div className="relative flex items-center py-1">
+            <div className="flex-grow border-t border-black/8" />
+            <span className="mx-3 text-[11px] font-medium text-neutral-400">
+              OR
+            </span>
+            <div className="flex-grow border-t border-black/8" />
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {mode === "register" && (
+              <>
                 <div>
                   <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
-                    Your Full Name
+                    Full Name
                   </label>
                   <input
                     type="text"
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Your name"
+                    placeholder="Your full name"
                     className="w-full rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm outline-none focus:border-[#5a31b2]"
                   />
                 </div>
+
                 <div>
                   <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
                     Role
@@ -149,85 +217,16 @@ export default function AuthPage() {
                     onChange={(e) =>
                       setRole(e.target.value as "admin" | "exco" | "class_rep")
                     }
-                    className="w-full rounded-xl border border-black/10 bg-[#f7f7f7] px-3 py-2.5 text-sm outline-none"
+                    className="w-full rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm outline-none focus:border-[#5a31b2]"
                   >
-                    <option value="admin">Admin / Fin Sec</option>
-                    <option value="exco">Exco</option>
-                    <option value="class_rep">Class Rep</option>
+                    <option value="admin">Admin / Financial Secretary</option>
+                    <option value="exco">Department / Faculty Exco</option>
+                    <option value="class_rep">Class Representative</option>
                   </select>
                 </div>
-              </div>
+              </>
+            )}
 
-              <div className="pt-2 border-t border-black/8 space-y-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-neutral-400">
-                  Institution Hierarchy (School → Faculty → Department)
-                </p>
-
-                <div className="grid sm:grid-cols-[1fr_140px] gap-4">
-                  <input
-                    type="text"
-                    required
-                    value={schoolName}
-                    onChange={(e) => setSchoolName(e.target.value)}
-                    placeholder="School / University name"
-                    className="rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm outline-none focus:border-[#5a31b2]"
-                  />
-                  <input
-                    type="text"
-                    value={schoolShortName}
-                    onChange={(e) => setSchoolShortName(e.target.value)}
-                    placeholder="Abbrev."
-                    className="rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm uppercase outline-none focus:border-[#5a31b2]"
-                  />
-                </div>
-
-                <input
-                  type="text"
-                  value={schoolAddress}
-                  onChange={(e) => setSchoolAddress(e.target.value)}
-                  placeholder="Campus address line (printed on receipts)"
-                  className="w-full rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm outline-none focus:border-[#5a31b2]"
-                />
-
-                <input
-                  type="text"
-                  required
-                  value={facultyName}
-                  onChange={(e) => setFacultyName(e.target.value)}
-                  placeholder="Faculty name (e.g. Faculty of Engineering)"
-                  className="w-full rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm outline-none focus:border-[#5a31b2]"
-                />
-
-                <div className="grid sm:grid-cols-[1fr_140px] gap-4">
-                  <input
-                    type="text"
-                    required
-                    value={departmentName}
-                    onChange={(e) => setDepartmentName(e.target.value)}
-                    placeholder="Department or Association name"
-                    className="rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm outline-none focus:border-[#5a31b2]"
-                  />
-                  <input
-                    type="text"
-                    value={departmentShortName}
-                    onChange={(e) => setDepartmentShortName(e.target.value)}
-                    placeholder="Code prefix"
-                    className="rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm uppercase outline-none focus:border-[#5a31b2]"
-                  />
-                </div>
-
-                <input
-                  type="text"
-                  value={receiptHeader}
-                  onChange={(e) => setReceiptHeader(e.target.value)}
-                  placeholder="Receipt header title (optional, defaults to department)"
-                  className="w-full rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm outline-none focus:border-[#5a31b2]"
-                />
-              </div>
-            </>
-          )}
-
-          <div className="grid sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
                 Email
@@ -241,6 +240,7 @@ export default function AuthPage() {
                 className="w-full rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm outline-none focus:border-[#5a31b2]"
               />
             </div>
+
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
                 Password
@@ -255,25 +255,25 @@ export default function AuthPage() {
                 className="w-full rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm outline-none focus:border-[#5a31b2]"
               />
             </div>
-          </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="nd-pill w-full justify-center py-3"
-          >
-            <span>
-              {loading
-                ? "Please wait..."
-                : mode === "register"
-                  ? "Create workspace & continue"
-                  : "Log in to dashboard"}
-            </span>
-            <span className="nd-pill-dot">
-              <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.2} />
-            </span>
-          </button>
-        </form>
+            <button
+              type="submit"
+              disabled={loading}
+              className="nd-pill w-full justify-center py-3"
+            >
+              <span>
+                {loading
+                  ? "Please wait..."
+                  : mode === "register"
+                    ? "Create account"
+                    : "Log in"}
+              </span>
+              <span className="nd-pill-dot">
+                <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.2} />
+              </span>
+            </button>
+          </form>
+        </div>
       </main>
     </div>
   );
