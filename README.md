@@ -1,54 +1,47 @@
-# VeriDue — Unforgeable Digital Receipts for Universities
+# VeriDue
 
-**Live Demo:** https://deptage.renance.app
+**Live:** [veridue.renance.app](https://veridue.renance.app)
 
-Replace paper faculty dues, departmental dues, and course handout slips with **online QR-verified digital receipts**—built for any university, polytechnic, or college.
+If you’ve ever gone through faculty or departmental clearance at a Nigerian university, you already know how stressful paper receipts are. You pay your dues, get a tiny slip with handwritten ink, and spend the next semester hoping it doesn’t tear, fade, or disappear before clearance week. On top of that, bank transfer screenshots are ridiculously easy to edit in Canva or Photoshop—meaning excos and class reps spend hours chasing fake alerts and double-used receipts.
 
----
+I built **VeriDue** to fix that.
 
-## The Problem
-Across Nigerian tertiary institutions, dues and handout payments still rely on handwritten receipt booklets and bank transfer screenshots that anyone can edit in seconds. During clearance, executives waste hours verifying payments and risk duplicate or shared receipts.
-
-## Our Solution
-Instead of trying to stop someone from editing pixels on an image, **deptage makes edited images useless**:
-1. **Verified online payments (Paystack + Subaccounts):** Students pay directly via bank transfer, card, or USSD. Signed HMAC-SHA512 webhooks automatically issue the verified QR receipt—zero screenshots required.
-2. **Transfer proof fallback + AI pre-check:** When direct transfers are used, proofs are stored in Cloudflare R2, checked for duplicate `transfer_reference` values in Postgres, and reviewed in a one-tap queue.
-3. **Unforgeable QR verification (`/verify/[code]`):** Scanning any receipt’s QR code opens a public read-only page pulling the **real** name, matric/JAMB number, amount, and status directly from Neon Postgres (private email/phone stay hidden).
-4. **One-tap anti-sharing:** Signed-in excos and class reps mark receipts **`CLEARED`** or **`COLLECTED`**, logging an immutable audit trail so one receipt can never be used twice.
-5. **Universal multi-tenant setup:** Supports **1,107+ tertiary institutions**, with automatic school/faculty/department logo extraction into crisp transparent PNGs (`sharp`).
+Instead of trying to stop someone from editing an image, VeriDue makes edited images useless. Every receipt gets a unique **QR code** tied directly to the live database. When an executive or class rep scans it, their phone pulls the real name, matric/JAMB number, amount paid, and clearance status—not whatever is typed on the screenshot.
 
 ---
 
-## Tech Stack
-* **Frontend:** Next.js 15 (App Router), React 19, Tailwind CSS v4, `Inter Tight`
+## What it does
+
+* **Works for any school, faculty, or department** — Pick from **1,100+ tertiary institutions**, upload your school/faculty/department crests (auto-trimmed into clean transparent PNGs), and set up your own isolated workspace.
+* **Instant online payments or proof review** — Students pay directly via **Paystack** (card, bank transfer, or USSD) using subaccounts so money settles straight to the department. For direct transfers, students upload their proof, which is checked for duplicate references and queued for one-tap approval.
+* **Real receipts, minus the paper** — Print-ready digital receipts keep the classic university look: twin crests, navy badge, diagonal repeating watermark with the payer’s name & ID, dual signatures, and a crisp QR code.
+* **Stop receipt sharing** — Anyone can scan a receipt publicly to verify it (private email and phone stay hidden). Signed-in excos and class reps can tap **Mark Cleared** or **Mark Handout Collected** once, leaving an audit trail so one receipt can’t be used twice.
+* **Built for students too** — Freshers without matric numbers can use their **JAMB Reg No**, and every student gets a simple **Student Wallet** to keep all their verified receipts in one place.
+
+---
+
+## How it’s built
+
+* **Web App:** Next.js 15 (App Router), React 19, Tailwind CSS v4
 * **Database:** Neon Serverless Postgres + Drizzle ORM
-* **Payments:** Paystack Checkout, Subaccounts, and HMAC-SHA512 Webhooks
-* **Storage & Media:** Cloudflare R2 (`@aws-sdk/client-s3`) + `sharp` logo extraction
-* **Auth:** Email/password (`bcryptjs` + HttpOnly DB sessions) + Google Identity Services OAuth
-* **QR:** `qrcode` generation + native browser `BarcodeDetector` camera scanner
-* **Hosting:** Vercel (`deptage.renance.app`)
+* **Payments:** Paystack Checkout, Subaccounts & HMAC-SHA512 Webhooks
+* **Uploads & Logo Processing:** Cloudflare R2 + `sharp`
+* **Auth & Email:** Email/password + Google OAuth, Brevo transactional email
+* **QR Verification:** `qrcode` generation + native browser camera scanning (`BarcodeDetector`)
+* **Hosting:** Vercel (`veridue.renance.app`)
 
 ---
 
-## Key Routes
-| Route | Description |
-| :--- | :--- |
-| `/` | Editorial landing page |
-| `/auth` & `/auth/reset` | Simplified signup, Google Sign-In, and password reset |
-| `/dashboard` | Slide-over menu (`deptage` logo), Review Queue, Dues & Handouts, Issued Receipts, Logos & Branding, Quick Tour, and **Student Wallet** switcher |
-| `/c/[slug]` | Public payment page (Paystack instant checkout + transfer proof upload) |
-| `/receipt/[code]` | Print-ready receipt with twin crests, diagonal watermark, dual signatures, and QR panel |
-| `/verify/[code]` | Public online QR verifier + camera scanner + exco clearance actions |
+## Running it locally
 
----
-
-## Local Development
 ```bash
+git clone https://github.com/Resolutefemi/VeriDue.git
+cd VeriDue
 pnpm install
-pnpm dev
 ```
 
-Required environment variables (`.env.local`):
+Add your keys to `.env.local`:
+
 ```env
 DATABASE_URL=
 R2_BUCKET=
@@ -59,13 +52,17 @@ R2_PREFIX=deptage/
 PAYSTACK_SECRET_KEY=
 GOOGLE_CLIENT_ID=
 NEXT_PUBLIC_GOOGLE_CLIENT_ID=
-RESEND_API_KEY=
-RESEND_FROM=
+BREVO_API_KEY=
+BREVO_FROM_EMAIL=
 GEMINI_API_KEYS=
 GEMINI_MODEL=gemini-3-flash-preview
 ```
 
-Push the database schema:
+Push the schema and start the dev server:
+
 ```bash
 npx drizzle-kit push
+pnpm dev
 ```
+
+Open `http://localhost:3000`.
