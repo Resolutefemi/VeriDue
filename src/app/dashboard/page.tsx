@@ -123,8 +123,8 @@ export default function DashboardPage() {
   } | null>(null);
   const [workspaces, setWorkspaces] = useState<WorkspaceInfo[]>([]);
   const [activeIdx, setActiveIdx] = useState(0);
-  const [tab, setTab] = useState<"queue" | "campaigns" | "ledger" | "logos">(
-    "queue"
+  const [tab, setTab] = useState<"campaigns" | "ledger" | "logos">(
+    "campaigns"
   );
 
   const [campaigns, setCampaigns] = useState<CampaignRow[]>([]);
@@ -598,17 +598,11 @@ export default function DashboardPage() {
   }
 
   const menuItems: Array<{
-    id: "queue" | "campaigns" | "ledger" | "logos";
+    id: "campaigns" | "ledger" | "logos";
     label: string;
     count?: number;
-    icon: typeof Sparkles;
+    icon: typeof Link2;
   }> = [
-    {
-      id: "queue",
-      label: "Review Queue",
-      count: pendingSubmissions.length,
-      icon: Sparkles,
-    },
     {
       id: "campaigns",
       label: "Dues & Handouts",
@@ -629,7 +623,7 @@ export default function DashboardPage() {
   ];
 
   const activeLabel =
-    menuItems.find((m) => m.id === tab)?.label ?? "Review Queue";
+    menuItems.find((m) => m.id === tab)?.label ?? "Dues & Handouts";
 
   return (
     <div className="min-h-screen bg-[#efefef] text-[#0b0b0b]">

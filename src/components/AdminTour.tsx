@@ -15,7 +15,7 @@ import {
 const TOUR_STEPS = [
   {
     title: "Your menu lives on the logo",
-    body: "Tap the VeriDue logo at the top-left anytime to open the menu and jump between Review Queue, Dues & Handouts, Issued Receipts, Logos & Branding, or Log out.",
+    body: "Tap the VeriDue logo at the top-left anytime to open the menu and jump between Dues & Handouts, Issued Receipts, Logos & Branding, Student Wallet, or Log out.",
     icon: Menu,
   },
   {
@@ -29,8 +29,8 @@ const TOUR_STEPS = [
     icon: Link2,
   },
   {
-    title: "Review proofs in one tap",
-    body: "Your default screen is the Review Queue. Every uploaded transfer receipt is automatically pre-checked for amount, recipient, and duplicate references before you approve.",
+    title: "Track issued & cash receipts",
+    body: "In Issued Receipts, search every verified payment and record manual cash receipts for in-person handout payments.",
     icon: Sparkles,
   },
   {
@@ -47,7 +47,7 @@ export function AdminTour({
 }: {
   open: boolean;
   onClose: () => void;
-  onJumpToTab?: (tab: "queue" | "campaigns" | "ledger" | "logos") => void;
+  onJumpToTab?: (tab: "campaigns" | "ledger" | "logos") => void;
 }) {
   const [step, setStep] = useState(0);
 
@@ -68,7 +68,7 @@ export function AdminTour({
     if (onJumpToTab) {
       if (nextStep === 1) onJumpToTab("logos");
       else if (nextStep === 2) onJumpToTab("campaigns");
-      else if (nextStep === 3) onJumpToTab("queue");
+      else if (nextStep === 3) onJumpToTab("ledger");
     }
   };
 
