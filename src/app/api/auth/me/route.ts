@@ -13,7 +13,11 @@ export async function GET() {
 
   const db = getDb();
   const [dbUser] = await db
-    .select({ defaultRole: users.defaultRole })
+    .select({
+      defaultRole: users.defaultRole,
+      studentId: users.studentId,
+      studentIdType: users.studentIdType,
+    })
     .from(users)
     .where(eq(users.id, user.id))
     .limit(1);
@@ -49,7 +53,12 @@ export async function GET() {
   }));
 
   return NextResponse.json({
-    user: { ...user, defaultRole: dbUser?.defaultRole || "student" },
+    user: {
+      ...user,
+      defaultRole: dbUser?.defaultRole || "student",
+      studentId: dbUser?.studentId || null,
+      studentIdType: dbUser?.studentIdType || "Matric",
+    },
     workspaces,
   });
 }

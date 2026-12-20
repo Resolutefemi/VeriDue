@@ -18,6 +18,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
+import { StudentPortal } from "@/components/StudentPortal";
 import {
   InstitutionPicker,
   type InstitutionOption,
@@ -159,6 +160,7 @@ export default function DashboardPage() {
   const [wsHeader, setWsHeader] = useState("");
   const [wsError, setWsError] = useState<string | null>(null);
   const [wsSubmitting, setWsSubmitting] = useState(false);
+  const [forceWorkspaceSetup, setForceWorkspaceSetup] = useState(false);
 
   const activeWs = workspaces[activeIdx] ?? null;
 
@@ -358,6 +360,19 @@ export default function DashboardPage() {
   }
 
   if (!activeWs) {
+    if (wsRole === "student" && !forceWorkspaceSetup) {
+      return (
+        <StudentPortal
+          fullName={user.fullName}
+          email={user.email}
+          onSwitchToWorkspaceSetup={() => {
+            setWsRole("class_rep");
+            setForceWorkspaceSetup(true);
+          }}
+        />
+      );
+    }
+
     const handleCreateWorkspace = async (e: React.FormEvent) => {
       e.preventDefault();
       if (!selectedSchool) {
@@ -797,24 +812,38 @@ export default function DashboardPage() {
                 />
               </div>
 
-              <div className="grid grid-cols-[1fr_140px] gap-3">
-                <input
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Title (e.g. Annual Departmental Dues)"
-                  className="rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm"
-                />
-                <input
-                  type="number"
-                  required
-                  min={100}
-                  value={amount}
-                  onChange={(e) => setAmount(Number(e.target.value) || 0)}
-                  placeholder="Amount (₦)"
-                  className="rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm font-semibold"
-                />
+              <div className="grid sm:grid-cols-[1fr_160px] gap-3">
+                <div>
+                  <label className="block text-[11px] font-semibold text-neutral-600 mb-1">
+                    Title
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="e.g. Annual Departmental Dues"
+                    className="w-full rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-neutral-600 mb-1">
+                    Amount
+                  </label>
+                  <div className="flex items-center rounded-xl border border-black/10 bg-[#f7f7f7] px-3">
+                    <span className="text-sm font-semibold text-neutral-500 mr-1">
+                      ₦
+                    </span>
+                    <input
+                      type="number"
+                      required
+                      min={100}
+                      value={amount}
+                      onChange={(e) => setAmount(Number(e.target.value) || 0)}
+                      className="w-full bg-transparent py-2.5 text-sm font-semibold outline-none tabular-nums"
+                    />
+                  </div>
+                </div>
               </div>
 
               <div className="pt-2 border-t border-black/8 space-y-3">
@@ -995,7 +1024,65 @@ export default function DashboardPage() {
                   className="flex-1 bg-transparent text-xs outline-none"
                 />
               </div>
-              <div className="overflow-x-auto">
+              {/* Mobile Stacked Cards */}
+              <div className="md:hidden divide-y divide-black/6">
+                {filteredReceipts.map((r) => (
+                  <div key={r.code} className="p-4 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-semibold">
+                        {r.code}
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                          STATUS_STYLE[r.status] || "bg-neutral-100"
+                        }`}
+                      >
+                        {r.status}
+                      </span>
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold">{r.studentName}</p>
+                      <p className="text-[11px] font-mono text-neutral-500">
+                        {r.studentId} · {paymentMethodLabel(r.paymentMethod)}
+                      </p>
+                      <p className="mt-1 text-xs text-neutral-700 truncate">
+                        {r.purpose}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="text-sm font-bold tabular-nums">
+                        {formatNaira(r.amount)}
+                      </span>
+                      <div className="flex gap-1.5">
+                        <Link
+                          href={`/receipt/${r.code}`}
+                          aria-label={`View receipt ${r.code}`}
+                          className="inline-flex items-center gap-1 rounded-full bg-black/5 px-3 py-1.5 text-[11px] font-semibold"
+                        >
+                          <ExternalLink className="h-3 w-3" />
+                          Receipt
+                        </Link>
+                        <Link
+                          href={`/verify/${r.code}`}
+                          aria-label={`Verify receipt ${r.code}`}
+                          className="inline-flex items-center gap-1 rounded-full bg-[#f4f1fb] px-3 py-1.5 text-[11px] font-semibold text-[#5a31b2]"
+                        >
+                          <QrCode className="h-3 w-3" />
+                          Verify
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                {filteredReceipts.length === 0 && (
+                  <p className="px-5 py-10 text-center text-xs text-neutral-500">
+                    No issued receipts yet.
+                  </p>
+                )}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead className="bg-neutral-50 text-[11px] font-semibold uppercase tracking-[0.06em] text-neutral-500">
                     <tr>
