@@ -107,6 +107,8 @@ const VERDICT_STYLE: Record<string, string> = {
 };
 
 const STATUS_STYLE: Record<string, string> = {
+  PENDING: "bg-amber-100 text-amber-800",
+  APPROVED: "bg-emerald-100 text-emerald-800",
   VERIFIED: "bg-emerald-100 text-emerald-800",
   CLEARED: "bg-[#f4f1fb] text-[#5a31b2]",
   COLLECTED: "bg-teal-100 text-teal-800",
@@ -274,6 +276,23 @@ export default function DashboardPage() {
     if (res.ok) refreshData(activeWs.department.id);
   };
 
+  const handleConfirmReceipt = async (code: string) => {
+    if (!activeWs) return;
+    const res = await fetch(`/api/receipts/${encodeURIComponent(code)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        status: "APPROVED",
+        note: "Confirmed by exco/class rep",
+      }),
+    });
+    if (res.ok) {
+      setToast(`Receipt ${code} confirmed and approved!`);
+      setTimeout(() => setToast(null), 3500);
+      refreshData(activeWs.department.id);
+    }
+  };
+
   const handleCreateCampaign = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeWs) return;
@@ -287,17 +306,11 @@ export default function DashboardPage() {
         title,
         amount,
         level,
-        bankName,
-        accountNumber,
-        accountName,
       }),
     });
     if (res.ok) {
       setCourseCode("");
       setTitle("");
-      setBankName("");
-      setAccountNumber("");
-      setAccountName("");
       setToast("Payment link created! Share it with your students.");
       setTimeout(() => setToast(null), 3500);
       refreshData(activeWs.department.id);
@@ -391,12 +404,16 @@ export default function DashboardPage() {
     );
   }
 
-  if (viewAsStudent) {
+  if (viewAsStudent || (user.defaultRole === "student" && !forceWorkspaceSetup)) {
     return (
       <StudentPortal
         fullName={user.fullName}
         email={user.email}
-        onSwitchToWorkspaceSetup={() => setViewAsStudent(false)}
+        onSwitchToWorkspaceSetup={() => {
+          setViewAsStudent(false);
+          setWsRole("class_rep");
+          setForceWorkspaceSetup(true);
+        }}
       />
     );
   }
@@ -894,38 +911,6 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-black/8 space-y-3">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-neutral-400">
-                  Destination Bank Account (used to verify transfers)
-                </p>
-                <input
-                  type="text"
-                  required
-                  value={bankName}
-                  onChange={(e) => setBankName(e.target.value)}
-                  placeholder="Bank name (e.g. OPay, GTBank, Access)"
-                  className="w-full rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm"
-                />
-                <div className="grid grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    required
-                    value={accountNumber}
-                    onChange={(e) => setAccountNumber(e.target.value)}
-                    placeholder="Account number"
-                    className="rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm font-mono"
-                  />
-                  <input
-                    type="text"
-                    required
-                    value={accountName}
-                    onChange={(e) => setAccountName(e.target.value)}
-                    placeholder="Account name"
-                    className="rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm"
-                  />
-                </div>
-              </div>
-
               <button
                 type="submit"
                 className="w-full rounded-full bg-[#5a31b2] py-3 text-sm font-semibold text-white hover:bg-[#4f2aa1] cursor-pointer"
@@ -1102,6 +1087,15 @@ export default function DashboardPage() {
                         {formatNaira(r.amount)}
                       </span>
                       <div className="flex gap-1.5">
+                        {r.status === "PENDING" && (
+                          <button
+                            type="button"
+                            onClick={() => handleConfirmReceipt(r.code)}
+                            className="inline-flex items-center gap-1 rounded-full bg-emerald-700 px-3 py-1.5 text-[11px] font-semibold text-white cursor-pointer"
+                          >
+                            Confirm
+                          </button>
+                        )}
                         <Link
                           href={`/receipt/${r.code}`}
                           aria-label={`View receipt ${r.code}`}
@@ -1175,6 +1169,15 @@ export default function DashboardPage() {
                         </td>
                         <td className="px-5 py-3">
                           <div className="flex justify-end gap-1.5">
+                            {r.status === "PENDING" && (
+                              <button
+                                type="button"
+                                onClick={() => handleConfirmReceipt(r.code)}
+                                className="inline-flex items-center rounded-full bg-emerald-700 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-800 cursor-pointer"
+                              >
+                                Confirm
+                              </button>
+                            )}
                             <Link
                               href={`/receipt/${r.code}`}
                               aria-label={`View receipt ${r.code}`}

@@ -36,6 +36,8 @@ const STATUS_BADGE: Record<
   string,
   { bg: string; text: string; label: string }
 > = {
+  PENDING: { bg: "#d97706", text: "#ffffff", label: "PENDING" },
+  APPROVED: { bg: "#16a34a", text: "#ffffff", label: "APPROVED" },
   VERIFIED: { bg: "#16a34a", text: "#ffffff", label: "VERIFIED" },
   CLEARED: { bg: "#5a31b2", text: "#ffffff", label: "CLEARED" },
   COLLECTED: { bg: "#0f766e", text: "#ffffff", label: "COLLECTED" },

@@ -162,7 +162,9 @@ export default function VerifyPage() {
     load();
   }, [code, isLookup]);
 
-  const updateStatus = async (status: "CLEARED" | "COLLECTED" | "VOIDED") => {
+  const updateStatus = async (
+    status: "APPROVED" | "CLEARED" | "COLLECTED" | "VOIDED"
+  ) => {
     if (!data) return;
     const note =
       status === "VOIDED"
@@ -274,11 +276,13 @@ export default function VerifyPage() {
                 backgroundColor:
                   data.receipt.status === "VOIDED"
                     ? "#b91c1c"
-                    : data.receipt.status === "CLEARED"
-                      ? "#5a31b2"
-                      : data.receipt.status === "COLLECTED"
-                        ? "#0f766e"
-                        : "#15803d",
+                    : data.receipt.status === "PENDING"
+                      ? "#d97706"
+                      : data.receipt.status === "CLEARED"
+                        ? "#5a31b2"
+                        : data.receipt.status === "COLLECTED"
+                          ? "#0f766e"
+                          : "#15803d",
               }}
             >
               <div className="flex flex-wrap items-start justify-between gap-4">
@@ -289,6 +293,8 @@ export default function VerifyPage() {
                     ) : (
                       <CheckCircle2 className="h-3.5 w-3.5" />
                     )}
+                    {data.receipt.status === "PENDING" && "Pending Exco Confirmation"}
+                    {data.receipt.status === "APPROVED" && "Confirmed & Approved"}
                     {data.receipt.status === "VERIFIED" && "Authentic & Valid"}
                     {data.receipt.status === "CLEARED" && "Already Cleared"}
                     {data.receipt.status === "COLLECTED" && "Handout Collected"}
@@ -381,8 +387,19 @@ export default function VerifyPage() {
               {data.canManage ? (
                 data.receipt.status !== "VOIDED" && (
                   <div className="mt-7 pt-6 border-t border-black/8 flex flex-wrap items-center gap-2.5">
+                    {data.receipt.status === "PENDING" && (
+                      <button
+                        type="button"
+                        onClick={() => updateStatus("APPROVED")}
+                        className="inline-flex items-center gap-2 rounded-full bg-emerald-700 px-5 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800 cursor-pointer"
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        Confirm Payment
+                      </button>
+                    )}
                     {data.receipt.category !== "handout" &&
-                      data.receipt.status === "VERIFIED" && (
+                      (data.receipt.status === "VERIFIED" ||
+                        data.receipt.status === "APPROVED") && (
                         <button
                           type="button"
                           onClick={() => updateStatus("CLEARED")}
@@ -393,7 +410,8 @@ export default function VerifyPage() {
                         </button>
                       )}
                     {data.receipt.category === "handout" &&
-                      data.receipt.status === "VERIFIED" && (
+                      (data.receipt.status === "VERIFIED" ||
+                        data.receipt.status === "APPROVED") && (
                         <button
                           type="button"
                           onClick={() => updateStatus("COLLECTED")}

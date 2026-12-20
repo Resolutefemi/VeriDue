@@ -86,11 +86,12 @@ export async function PATCH(
   const { code } = await context.params;
   const normalized = decodeURIComponent(code).trim().toUpperCase();
   const body = (await req.json()) as {
-    status?: "CLEARED" | "COLLECTED" | "VOIDED";
+    status?: "APPROVED" | "CLEARED" | "COLLECTED" | "VOIDED";
     note?: string;
   };
 
   if (
+    body.status !== "APPROVED" &&
     body.status !== "CLEARED" &&
     body.status !== "COLLECTED" &&
     body.status !== "VOIDED"

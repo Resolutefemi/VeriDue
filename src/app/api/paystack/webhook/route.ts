@@ -99,17 +99,17 @@ export async function POST(req: Request) {
       : campaign.title,
     paymentMethod: "online_paystack",
     paymentReference: reference,
-    issuedByName: "Paystack Verified (Auto-issued)",
+    issuedByName: "Paystack (Awaiting Exco Confirmation)",
     signatoryLeft: campaign.signatoryName,
     signatoryLeftLabel: campaign.signatoryLabel,
-    status: "VERIFIED",
+    status: "PENDING",
   });
 
   await db.insert(receiptAuditLogs).values({
     receiptCode: code,
     action: "ISSUED",
     actorName: "Paystack Webhook",
-    note: `Verified payment confirmed (${reference})`,
+    note: `Payment received (${reference}) — awaiting exco/class rep confirmation`,
   });
 
   return NextResponse.json({ ok: true, receiptCode: code });

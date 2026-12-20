@@ -92,15 +92,14 @@ export async function POST(req: Request) {
 
     const title = (body.title || "").trim();
     const amount = Math.round(Number(body.amount || 0));
-    const bankName = (body.bankName || "").trim();
-    const accountNumber = (body.accountNumber || "").trim();
-    const accountName = (body.accountName || "").trim();
+    const bankName = (body.bankName || "Paystack").trim();
+    const accountNumber = (body.accountNumber || "Paystack").trim();
+    const accountName = (body.accountName || "Paystack Checkout").trim();
 
-    if (!title || amount <= 0 || !bankName || !accountNumber || !accountName) {
+    if (!title || amount <= 0) {
       return NextResponse.json(
         {
-          error:
-            "Title, positive amount, bank name, account number, and account name are required.",
+          error: "Title and a positive amount are required.",
         },
         { status: 400 }
       );
