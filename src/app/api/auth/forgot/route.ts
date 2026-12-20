@@ -40,7 +40,7 @@ export async function POST(req: Request) {
       const origin =
         req.headers.get("origin") ||
         process.env.NEXT_PUBLIC_SITE_URL ||
-        "https://deptage.renance.app";
+        "https://veridue.renance.app";
       const resetUrl = `${origin}/auth/reset?token=${rawToken}`;
 
       const brevoKey = process.env.BREVO_API_KEY;
