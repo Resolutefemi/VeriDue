@@ -162,8 +162,10 @@ export const paymentCampaigns = pgTable(
     session: text("session").notNull(),
     level: text("level").notNull(), // e.g. 'All Levels' | '100 Level' | '200 Level'
     bankName: text("bank_name").notNull(),
+    bankCode: text("bank_code"),
     accountNumber: text("account_number").notNull(),
     accountName: text("account_name").notNull(),
+    paystackSubaccountCode: text("paystack_subaccount_code"),
     signatoryName: text("signatory_name").notNull(),
     signatoryLabel: text("signatory_label").notNull(), // 'Financial Secretary' | 'Class Representative'
     createdByUserId: uuid("created_by_user_id").references(() => users.id, {
