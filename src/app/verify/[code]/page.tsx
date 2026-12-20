@@ -2,17 +2,19 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
   Ban,
   BookOpen,
+  Camera,
   CheckCircle2,
   FileText,
   Lock,
   Search,
   ShieldCheck,
+  X,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import {
@@ -67,6 +69,76 @@ export default function VerifyPage() {
   const [data, setData] = useState<VerifyPayload | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [searchCode, setSearchCode] = useState(code);
+  const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+
+  const stopScanner = () => {
+    setScanning(false);
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => stopScanner();
+  }, []);
+
+  const startScanner = async () => {
+    setScanError(null);
+    const Detector = (
+      window as unknown as {
+        BarcodeDetector?: new (opts: { formats: string[] }) => {
+          detect: (src: HTMLVideoElement) => Promise<Array<{ rawValue: string }>>;
+        };
+      }
+    ).BarcodeDetector;
+
+    if (!Detector || !navigator.mediaDevices?.getUserMedia) {
+      setScanError(
+        "Live camera scanning isn’t supported in this browser. Type the receipt code below or scan with your phone camera."
+      );
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "environment" },
+      });
+      streamRef.current = stream;
+      setScanning(true);
+
+      setTimeout(async () => {
+        const video = videoRef.current;
+        if (!video) return;
+        video.srcObject = stream;
+        await video.play();
+        const detector = new Detector({ formats: ["qr_code"] });
+
+        const tick = async () => {
+          if (!streamRef.current || !videoRef.current) return;
+          try {
+            const found = await detector.detect(videoRef.current);
+            if (found.length > 0 && found[0].rawValue) {
+              const raw = found[0].rawValue.trim();
+              const match = raw.match(/\/verify\/([^/?#]+)/i);
+              const targetCode = match ? decodeURIComponent(match[1]) : raw;
+              stopScanner();
+              router.push(`/verify/${encodeURIComponent(targetCode)}`);
+              return;
+            }
+          } catch {}
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }, 100);
+    } catch {
+      setScanError("Camera access was denied. Please enter the code manually.");
+      stopScanner();
+    }
+  };
 
   const load = () => {
     setLoaded(false);
@@ -105,31 +177,65 @@ export default function VerifyPage() {
     <div className="min-h-screen bg-[#efefef] text-[#0b0b0b]">
       <Navbar />
       <main className="mx-auto max-w-3xl px-[clamp(1rem,3vw,2.5rem)] pt-24 pb-20">
-        {/* Public Search Bar */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (searchCode.trim()) {
-              router.push(`/verify/${encodeURIComponent(searchCode.trim())}`);
-            }
-          }}
-          className="mb-8 flex items-center gap-2 rounded-full bg-white p-1.5 shadow-xs ring-1 ring-black/8"
-        >
-          <Search className="ml-3 h-4 w-4 text-neutral-400 shrink-0" />
-          <input
-            type="text"
-            value={searchCode}
-            onChange={(e) => setSearchCode(e.target.value)}
-            placeholder="Enter receipt code to verify online"
-            className="flex-1 bg-transparent px-2 text-sm outline-none font-mono"
-          />
-          <button
-            type="submit"
-            className="rounded-full bg-[#5a31b2] px-5 py-2 text-xs font-medium text-white hover:bg-[#4f2aa1] cursor-pointer"
+        {/* Public Search Bar + Camera QR Scan */}
+        <div className="mb-8 space-y-3">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (searchCode.trim()) {
+                router.push(`/verify/${encodeURIComponent(searchCode.trim())}`);
+              }
+            }}
+            className="flex items-center gap-2 rounded-full bg-white p-1.5 shadow-xs ring-1 ring-black/8"
           >
-            Verify
-          </button>
-        </form>
+            <Search className="ml-3 h-4 w-4 text-neutral-400 shrink-0" />
+            <input
+              type="text"
+              value={searchCode}
+              onChange={(e) => setSearchCode(e.target.value)}
+              placeholder="Enter receipt code to verify online"
+              className="flex-1 min-w-0 bg-transparent px-2 text-sm outline-none font-mono"
+            />
+            <button
+              type="button"
+              onClick={scanning ? stopScanner : startScanner}
+              aria-label="Scan QR code with camera"
+              title="Scan QR code"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#f4f1fb] text-[#5a31b2] hover:bg-[#e8e0f7] cursor-pointer shrink-0"
+            >
+              {scanning ? <X className="h-4 w-4" /> : <Camera className="h-4 w-4" />}
+            </button>
+            <button
+              type="submit"
+              className="rounded-full bg-[#5a31b2] px-5 py-2 text-xs font-medium text-white hover:bg-[#4f2aa1] cursor-pointer shrink-0"
+            >
+              Verify
+            </button>
+          </form>
+
+          {scanError && (
+            <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-2.5">
+              {scanError}
+            </p>
+          )}
+
+          {scanning && (
+            <div className="relative overflow-hidden rounded-3xl bg-black aspect-[4/3] max-h-72 mx-auto">
+              <video
+                ref={videoRef}
+                playsInline
+                muted
+                className="h-full w-full object-cover"
+              />
+              <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                <div className="h-44 w-44 rounded-2xl border-2 border-white/85 shadow-[0_0_0_999px_rgba(0,0,0,0.38)]" />
+              </div>
+              <p className="absolute bottom-3 inset-x-0 text-center text-xs font-medium text-white/90">
+                Point camera at the receipt QR code
+              </p>
+            </div>
+          )}
+        </div>
 
         {!loaded ? (
           <div className="h-80 rounded-3xl bg-white/70 animate-pulse" />

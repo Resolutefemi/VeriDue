@@ -9,15 +9,22 @@ import {
   CheckCircle2,
   Copy,
   ExternalLink,
+  HelpCircle,
   ImagePlus,
+  Link2,
   LogOut,
+  Menu,
   Plus,
   QrCode,
+  ReceiptText,
   Search,
   Sparkles,
+  X,
   XCircle,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
+import { BrandLogo } from "@/components/BrandMark";
+import { AdminTour } from "@/components/AdminTour";
 import { StudentPortal } from "@/components/StudentPortal";
 import {
   InstitutionPicker,
@@ -161,6 +168,8 @@ export default function DashboardPage() {
   const [wsError, setWsError] = useState<string | null>(null);
   const [wsSubmitting, setWsSubmitting] = useState(false);
   const [forceWorkspaceSetup, setForceWorkspaceSetup] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
 
   const activeWs = workspaces[activeIdx] ?? null;
 
@@ -213,8 +222,30 @@ export default function DashboardPage() {
   useEffect(() => {
     if (activeWs) {
       refreshData(activeWs.department.id);
+      const tourKey = `deptage_tour_done_${activeWs.department.id}`;
+      try {
+        if (!window.localStorage.getItem(tourKey)) {
+          setTourOpen(true);
+        }
+      } catch {
+        // ignore storage errors
+      }
     }
   }, [activeWs?.department.id]);
+
+  const closeTour = () => {
+    setTourOpen(false);
+    if (activeWs) {
+      try {
+        window.localStorage.setItem(
+          `deptage_tour_done_${activeWs.department.id}`,
+          "1"
+        );
+      } catch {
+        // ignore
+      }
+    }
+  };
 
   const filteredReceipts = useMemo(() => {
     if (!search.trim()) return receipts;
@@ -555,82 +586,215 @@ export default function DashboardPage() {
     );
   }
 
+  const menuItems: Array<{
+    id: "queue" | "campaigns" | "ledger" | "logos";
+    label: string;
+    count?: number;
+    icon: typeof Sparkles;
+  }> = [
+    {
+      id: "queue",
+      label: "Review Queue",
+      count: pendingSubmissions.length,
+      icon: Sparkles,
+    },
+    {
+      id: "campaigns",
+      label: "Dues & Handouts",
+      count: campaigns.length,
+      icon: Link2,
+    },
+    {
+      id: "ledger",
+      label: "Issued Receipts",
+      count: receipts.length,
+      icon: ReceiptText,
+    },
+    {
+      id: "logos",
+      label: "Logos & Branding",
+      icon: ImagePlus,
+    },
+  ];
+
+  const activeLabel =
+    menuItems.find((m) => m.id === tab)?.label ?? "Review Queue";
+
   return (
     <div className="min-h-screen bg-[#efefef] text-[#0b0b0b]">
-      <Navbar />
-      <main className="mx-auto max-w-7xl px-[clamp(1rem,3vw,2.5rem)] pt-24 pb-20">
-        {/* Top Bar */}
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <p className="nd-eyebrow text-[#5a31b2]">
-              {activeWs.school.name} · {activeWs.faculty.name}
-            </p>
-            <h1 className="nd-title mt-2 text-[clamp(2rem,4.5vw,3.4rem)]">
-              {activeWs.department.name}
-            </h1>
-            <p className="mt-1 text-xs text-neutral-500">
-              Signed in as {user.fullName} ({activeWs.role})
-            </p>
-          </div>
+      {/* Dedicated Signed-In Header: deptage logo = Menu, Right pill = Verify */}
+      <header className="fixed inset-x-0 top-0 z-50 h-16 bg-[#efefef]/90 backdrop-blur-md border-b border-black/6">
+        <div className="mx-auto flex h-full max-w-7xl items-center justify-between px-[clamp(1rem,3vw,2.5rem)]">
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label="Open workspace menu"
+            className="inline-flex items-center gap-2 rounded-full py-1.5 pl-1 pr-2.5 hover:bg-black/5 transition cursor-pointer"
+          >
+            <Menu className="h-4 w-4 text-neutral-600" />
+            <BrandLogo />
+          </button>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {workspaces.length > 1 && (
-              <select
-                value={activeIdx}
-                onChange={(e) => setActiveIdx(Number(e.target.value))}
-                className="rounded-full bg-white px-4 py-2 text-xs font-medium ring-1 ring-black/10"
-              >
-                {workspaces.map((w, i) => (
-                  <option key={w.department.id} value={i}>
-                    {w.department.name}
-                  </option>
-                ))}
-              </select>
-            )}
+          <Link href="/verify/lookup" className="nd-pill nd-pill--sm">
+            <span>Verify</span>
+            <span className="nd-pill-dot">
+              <QrCode className="h-3.5 w-3.5" strokeWidth={2.2} />
+            </span>
+          </Link>
+        </div>
+      </header>
+
+      {/* Slide-Over Navigation Drawer */}
+      {menuOpen && (
+        <div className="fixed inset-0 z-[70] flex">
+          <div
+            className="fixed inset-0 bg-black/45 backdrop-blur-[1px]"
+            onClick={() => setMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <aside
+            className="relative z-10 flex w-[290px] max-w-[85vw] flex-col justify-between bg-white p-5 shadow-2xl"
+            aria-label="Workspace navigation"
+          >
+            <div>
+              <div className="flex items-center justify-between pb-4 border-b border-black/8">
+                <BrandLogo />
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen(false)}
+                  aria-label="Close menu"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/5 hover:bg-black/10 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-4 rounded-2xl bg-[#f4f1fb] p-3.5">
+                <p className="text-xs font-bold text-[#0b0b0b] truncate">
+                  {activeWs.department.name}
+                </p>
+                <p className="mt-0.5 text-[11px] text-neutral-600 truncate">
+                  {activeWs.school.shortName} · {activeWs.faculty.name}
+                </p>
+                <p className="mt-2 text-[11px] font-medium text-[#5a31b2]">
+                  {user.fullName} ({activeWs.role})
+                </p>
+              </div>
+
+              {workspaces.length > 1 && (
+                <select
+                  value={activeIdx}
+                  onChange={(e) => {
+                    setActiveIdx(Number(e.target.value));
+                    setMenuOpen(false);
+                  }}
+                  aria-label="Switch workspace"
+                  className="mt-3 w-full rounded-xl bg-neutral-100 px-3 py-2 text-xs font-medium outline-none"
+                >
+                  {workspaces.map((w, i) => (
+                    <option key={w.department.id} value={i}>
+                      {w.department.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              <nav className="mt-5 space-y-1">
+                {menuItems.map((item) => {
+                  const Icon = item.icon;
+                  const active = tab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setTab(item.id);
+                        setMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition cursor-pointer ${
+                        active
+                          ? "bg-[#5a31b2] text-white"
+                          : "text-neutral-700 hover:bg-black/5"
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2.5">
+                        <Icon className="h-4 w-4" />
+                        {item.label}
+                      </span>
+                      {typeof item.count === "number" && (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            active
+                              ? "bg-white/20 text-white"
+                              : "bg-black/6 text-neutral-600"
+                          }`}
+                        >
+                          {item.count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
+
+              <div className="mt-5 pt-4 border-t border-black/8 space-y-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setTourOpen(true);
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium text-neutral-700 hover:bg-black/5 cursor-pointer"
+                >
+                  <HelpCircle className="h-4 w-4 text-[#5a31b2]" />
+                  Quick tour
+                </button>
+              </div>
+            </div>
+
             <button
               type="button"
               onClick={async () => {
                 await fetch("/api/auth/logout", { method: "POST" });
                 router.push("/auth");
               }}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-medium ring-1 ring-black/8 hover:bg-neutral-50 cursor-pointer"
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-black/5 py-2.5 text-xs font-semibold text-[#0b0b0b] hover:bg-red-50 hover:text-red-700 transition cursor-pointer"
             >
               <LogOut className="h-3.5 w-3.5" />
               Log out
             </button>
-          </div>
+          </aside>
         </div>
+      )}
 
-        {/* Navigation Tabs */}
-        <div className="mt-8 flex max-w-full overflow-x-auto rounded-full bg-white p-1 shadow-xs ring-1 ring-black/8">
-          {[
-            {
-              id: "queue",
-              label: `Review Queue (${pendingSubmissions.length})`,
-            },
-            { id: "campaigns", label: `Dues & Handouts (${campaigns.length})` },
-            { id: "ledger", label: `Issued Receipts (${receipts.length})` },
-            { id: "logos", label: "Logos & Branding" },
-          ].map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() =>
-                setTab(t.id as "queue" | "campaigns" | "ledger" | "logos")
-              }
-              className={`rounded-full px-4 py-2 text-xs font-semibold transition cursor-pointer whitespace-nowrap shrink-0 ${
-                tab === t.id
-                  ? "bg-[#5a31b2] text-white"
-                  : "text-neutral-600 hover:text-[#0b0b0b]"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+      {/* Guided Admin Onboarding Tour */}
+      <AdminTour
+        open={tourOpen}
+        onClose={closeTour}
+        onJumpToTab={(t) => setTab(t)}
+      />
+
+      <main className="mx-auto max-w-7xl px-[clamp(1rem,3vw,2.5rem)] pt-24 pb-20">
+        {/* Clean Page Header */}
+        <div className="flex flex-col gap-1">
+          <p className="nd-eyebrow text-[#5a31b2]">
+            {activeWs.school.name} · {activeWs.faculty.name}
+          </p>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h1 className="nd-title mt-1 text-[clamp(2rem,4.5vw,3.3rem)]">
+              {activeWs.department.name}
+            </h1>
+            <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-neutral-600 ring-1 ring-black/8">
+              {activeLabel}
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-neutral-500">
+            Signed in as {user.fullName} ({activeWs.role})
+          </p>
         </div>
 
         {toast && (
-          <div className="mt-4 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-semibold text-emerald-800">
+          <div className="mt-5 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-semibold text-emerald-800">
             {toast}
           </div>
         )}
@@ -646,8 +810,8 @@ export default function DashboardPage() {
                 </h2>
                 <p className="mt-1 text-sm text-neutral-500">
                   Create a faculty due, departmental due, or handout link and
-                  share it with students. Every uploaded receipt is scanned by
-                  Gemini here.
+                  share it with students. Every uploaded receipt is
+                  automatically pre-checked here.
                 </p>
                 <button
                   type="button"
