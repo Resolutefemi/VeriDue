@@ -66,9 +66,10 @@ export default function VerifyPage() {
   const router = useRouter();
   const code = decodeURIComponent(params.code ?? "");
 
+  const isLookup = code.trim().toLowerCase() === "lookup";
   const [data, setData] = useState<VerifyPayload | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [searchCode, setSearchCode] = useState(code);
+  const [searchCode, setSearchCode] = useState(isLookup ? "" : code);
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -141,6 +142,11 @@ export default function VerifyPage() {
   };
 
   const load = () => {
+    if (isLookup) {
+      setData(null);
+      setLoaded(true);
+      return;
+    }
     setLoaded(false);
     fetch(`/api/receipts/${encodeURIComponent(code)}`)
       .then(async (r) => (r.ok ? ((await r.json()) as VerifyPayload) : null))
@@ -152,9 +158,9 @@ export default function VerifyPage() {
   };
 
   useEffect(() => {
-    setSearchCode(code);
+    setSearchCode(isLookup ? "" : code);
     load();
-  }, [code]);
+  }, [code, isLookup]);
 
   const updateStatus = async (status: "CLEARED" | "COLLECTED" | "VOIDED") => {
     if (!data) return;
@@ -239,6 +245,14 @@ export default function VerifyPage() {
 
         {!loaded ? (
           <div className="h-80 rounded-3xl bg-white/70 animate-pulse" />
+        ) : isLookup ? (
+          <div className="nd-surface-card p-10 text-center">
+            <h1 className="nd-title text-3xl">Verify a receipt</h1>
+            <p className="mt-2 text-sm text-neutral-600">
+              Enter a receipt ID above or tap the camera icon to scan the QR
+              code printed on any receipt.
+            </p>
+          </div>
         ) : !data ? (
           <div className="nd-surface-card p-10 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-600">

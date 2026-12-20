@@ -168,6 +168,7 @@ export default function DashboardPage() {
   const [wsError, setWsError] = useState<string | null>(null);
   const [wsSubmitting, setWsSubmitting] = useState(false);
   const [forceWorkspaceSetup, setForceWorkspaceSetup] = useState(false);
+  const [viewAsStudent, setViewAsStudent] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [tourOpen, setTourOpen] = useState(false);
 
@@ -387,6 +388,16 @@ export default function DashboardPage() {
           </div>
         </main>
       </div>
+    );
+  }
+
+  if (viewAsStudent) {
+    return (
+      <StudentPortal
+        fullName={user.fullName}
+        email={user.email}
+        onSwitchToWorkspaceSetup={() => setViewAsStudent(false)}
+      />
     );
   }
 
@@ -738,6 +749,17 @@ export default function DashboardPage() {
               </nav>
 
               <div className="mt-5 pt-4 border-t border-black/8 space-y-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setViewAsStudent(true);
+                  }}
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium text-neutral-700 hover:bg-black/5 cursor-pointer"
+                >
+                  <ReceiptText className="h-4 w-4 text-[#5a31b2]" />
+                  Student Wallet
+                </button>
                 <button
                   type="button"
                   onClick={() => {
