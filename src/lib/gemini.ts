@@ -125,85 +125,92 @@ Rules:
   };
 
   let lastError = "No working Gemini key responded";
-  // Try up to 4 keys before falling back cleanly to NEEDS_REVIEW
-  for (const key of keys.slice(0, 4)) {
-    try {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
-        key
-      )}`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(25000),
-      });
+  // Try a shuffled set of ALL available keys across model fallbacks so 429s never block verification
+  const modelsToTry = Array.from(
+    new Set([model, "gemini-2.5-flash", "gemini-2.0-flash"])
+  );
+  const shuffledKeys = [...keys].sort(() => Math.random() - 0.5);
 
-      if (!res.ok) {
-        lastError = `Gemini HTTP ${res.status}`;
-        continue;
+  for (const currentModel of modelsToTry) {
+    for (const key of shuffledKeys) {
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${currentModel}:generateContent?key=${encodeURIComponent(
+          key
+        )}`;
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(20000),
+        });
+
+        if (!res.ok) {
+          lastError = `Gemini HTTP ${res.status} (${currentModel})`;
+          continue;
+        }
+
+        const data = (await res.json()) as {
+          candidates?: Array<{
+            content?: { parts?: Array<{ text?: string }> };
+          }>;
+        };
+        const text =
+          data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+        const parsed = parseJsonLoose(text);
+        if (!parsed) {
+          lastError = "Gemini returned non-JSON text";
+          continue;
+        }
+
+        const verdict =
+          parsed.aiVerdict === "LIKELY_VALID" ||
+          parsed.aiVerdict === "MISMATCH" ||
+          parsed.aiVerdict === "NEEDS_REVIEW"
+            ? parsed.aiVerdict
+            : "NEEDS_REVIEW";
+
+        return {
+          amountDetected:
+            typeof parsed.amountDetected === "number"
+              ? parsed.amountDetected
+              : null,
+          currency:
+            typeof parsed.currency === "string" ? parsed.currency : "NGN",
+          senderName:
+            typeof parsed.senderName === "string" ? parsed.senderName : null,
+          recipientName:
+            typeof parsed.recipientName === "string"
+              ? parsed.recipientName
+              : null,
+          recipientAccount:
+            typeof parsed.recipientAccount === "string"
+              ? parsed.recipientAccount
+              : null,
+          bankName: typeof parsed.bankName === "string" ? parsed.bankName : null,
+          transferReference:
+            typeof parsed.transferReference === "string"
+              ? parsed.transferReference
+              : null,
+          transferDate:
+            typeof parsed.transferDate === "string" ? parsed.transferDate : null,
+          amountMatches: Boolean(parsed.amountMatches),
+          recipientMatches: Boolean(parsed.recipientMatches),
+          possibleEditSignals: Array.isArray(parsed.possibleEditSignals)
+            ? parsed.possibleEditSignals.map(String)
+            : [],
+          aiVerdict: verdict,
+          confidence:
+            typeof parsed.confidence === "number"
+              ? Math.max(0, Math.min(1, parsed.confidence))
+              : 0.5,
+          summary:
+            typeof parsed.summary === "string"
+              ? parsed.summary
+              : "Receipt scanned. Please confirm against your bank alert.",
+        };
+      } catch (err) {
+        lastError = err instanceof Error ? err.message : String(err);
       }
-
-      const data = (await res.json()) as {
-        candidates?: Array<{
-          content?: { parts?: Array<{ text?: string }> };
-        }>;
-      };
-      const text =
-        data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-      const parsed = parseJsonLoose(text);
-      if (!parsed) {
-        lastError = "Gemini returned non-JSON text";
-        continue;
-      }
-
-      const verdict =
-        parsed.aiVerdict === "LIKELY_VALID" ||
-        parsed.aiVerdict === "MISMATCH" ||
-        parsed.aiVerdict === "NEEDS_REVIEW"
-          ? parsed.aiVerdict
-          : "NEEDS_REVIEW";
-
-      return {
-        amountDetected:
-          typeof parsed.amountDetected === "number"
-            ? parsed.amountDetected
-            : null,
-        currency:
-          typeof parsed.currency === "string" ? parsed.currency : "NGN",
-        senderName:
-          typeof parsed.senderName === "string" ? parsed.senderName : null,
-        recipientName:
-          typeof parsed.recipientName === "string"
-            ? parsed.recipientName
-            : null,
-        recipientAccount:
-          typeof parsed.recipientAccount === "string"
-            ? parsed.recipientAccount
-            : null,
-        bankName: typeof parsed.bankName === "string" ? parsed.bankName : null,
-        transferReference:
-          typeof parsed.transferReference === "string"
-            ? parsed.transferReference
-            : null,
-        transferDate:
-          typeof parsed.transferDate === "string" ? parsed.transferDate : null,
-        amountMatches: Boolean(parsed.amountMatches),
-        recipientMatches: Boolean(parsed.recipientMatches),
-        possibleEditSignals: Array.isArray(parsed.possibleEditSignals)
-          ? parsed.possibleEditSignals.map(String)
-          : [],
-        aiVerdict: verdict,
-        confidence:
-          typeof parsed.confidence === "number"
-            ? Math.max(0, Math.min(1, parsed.confidence))
-            : 0.5,
-        summary:
-          typeof parsed.summary === "string"
-            ? parsed.summary
-            : "Receipt scanned. Please confirm against your bank alert.",
-      };
-    } catch (err) {
-      lastError = err instanceof Error ? err.message : String(err);
     }
   }
 
