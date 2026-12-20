@@ -26,6 +26,7 @@ export async function POST(req: Request) {
 
   try {
     const body = (await req.json()) as {
+      role?: "admin" | "exco" | "class_rep" | "student";
       schoolName?: string;
       schoolShortName?: string;
       schoolAddress?: string;
@@ -122,10 +123,23 @@ export async function POST(req: Request) {
       })
       .returning();
 
+    const chosenRole =
+      body.role === "admin" ||
+      body.role === "exco" ||
+      body.role === "class_rep" ||
+      body.role === "student"
+        ? body.role
+        : dbUser?.defaultRole || "student";
+
+    await db
+      .update(users)
+      .set({ defaultRole: chosenRole })
+      .where(eq(users.id, user.id));
+
     await db.insert(memberships).values({
       departmentId: department.id,
       userId: user.id,
-      role: dbUser?.defaultRole || "admin",
+      role: chosenRole,
     });
 
     return NextResponse.json({ school, faculty, department }, { status: 201 });

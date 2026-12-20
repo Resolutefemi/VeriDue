@@ -8,14 +8,19 @@ export async function POST(req: Request) {
   try {
     const body = (await req.json()) as {
       fullName?: string;
-      role?: "admin" | "exco" | "class_rep";
+      role?: "admin" | "exco" | "class_rep" | "student";
       email?: string;
       password?: string;
     };
 
     const fullName = (body.fullName || "").trim();
     const role =
-      body.role === "exco" || body.role === "class_rep" ? body.role : "admin";
+      body.role === "exco" ||
+      body.role === "class_rep" ||
+      body.role === "student" ||
+      body.role === "admin"
+        ? body.role
+        : "student";
     const email = (body.email || "").trim().toLowerCase();
     const password = body.password || "";
 

@@ -38,7 +38,9 @@ export default function AuthPage() {
   const googleBtnRef = useRef<HTMLDivElement | null>(null);
 
   const [fullName, setFullName] = useState("");
-  const [role, setRole] = useState<"admin" | "exco" | "class_rep">("admin");
+  const [role, setRole] = useState<"admin" | "exco" | "class_rep" | "student">(
+    "student"
+  );
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -50,7 +52,7 @@ export default function AuthPage() {
         const res = await fetch("/api/auth/google", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ credential, role }),
+          body: JSON.stringify({ credential }),
         });
         const data = (await res.json()) as { error?: string };
         if (!res.ok) {
@@ -65,7 +67,7 @@ export default function AuthPage() {
         setLoading(false);
       }
     },
-    [role, router]
+    [router]
   );
 
   useEffect(() => {
@@ -215,13 +217,20 @@ export default function AuthPage() {
                   <select
                     value={role}
                     onChange={(e) =>
-                      setRole(e.target.value as "admin" | "exco" | "class_rep")
+                      setRole(
+                        e.target.value as
+                          | "admin"
+                          | "exco"
+                          | "class_rep"
+                          | "student"
+                      )
                     }
                     className="w-full rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm outline-none focus:border-[#5a31b2]"
                   >
-                    <option value="admin">Admin / Financial Secretary</option>
-                    <option value="exco">Department / Faculty Exco</option>
+                    <option value="student">Student</option>
                     <option value="class_rep">Class Representative</option>
+                    <option value="exco">Department / Faculty Exco</option>
+                    <option value="admin">Admin / Financial Secretary</option>
                   </select>
                 </div>
               </>

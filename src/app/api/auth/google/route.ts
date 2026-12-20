@@ -19,7 +19,6 @@ export async function POST(req: Request) {
   try {
     const body = (await req.json()) as {
       credential?: string;
-      role?: "admin" | "exco" | "class_rep";
     };
     const idToken = (body.credential || "").trim();
     if (!idToken) {
@@ -66,8 +65,6 @@ export async function POST(req: Request) {
 
     const email = payload.email.toLowerCase().trim();
     const fullName = (payload.name || email.split("@")[0]).trim();
-    const role =
-      body.role === "exco" || body.role === "class_rep" ? body.role : "admin";
 
     const db = getDb();
     let [user] = await db
@@ -83,7 +80,7 @@ export async function POST(req: Request) {
           email,
           fullName,
           passwordHash: null,
-          defaultRole: role,
+          defaultRole: "student",
           googleSub: payload.sub,
         })
         .returning();

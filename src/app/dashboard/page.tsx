@@ -147,6 +147,9 @@ export default function DashboardPage() {
 
   // In-app workspace setup (for newly registered users with no workspace yet)
   const [selectedSchool, setSelectedSchool] = useState<InstitutionOption | null>(null);
+  const [wsRole, setWsRole] = useState<
+    "student" | "class_rep" | "exco" | "admin"
+  >("student");
   const [wsFaculty, setWsFaculty] = useState("");
   const [wsDept, setWsDept] = useState("");
   const [wsAddress, setWsAddress] = useState("");
@@ -347,6 +350,7 @@ export default function DashboardPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          role: wsRole,
           schoolName: selectedSchool.name,
           schoolShortName: selectedSchool.short,
           schoolAddress:
@@ -394,6 +398,30 @@ export default function DashboardPage() {
                 {wsError}
               </div>
             )}
+
+            <div>
+              <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
+                Your Role
+              </label>
+              <select
+                value={wsRole}
+                onChange={(e) =>
+                  setWsRole(
+                    e.target.value as
+                      | "student"
+                      | "class_rep"
+                      | "exco"
+                      | "admin"
+                  )
+                }
+                className="w-full rounded-xl border border-black/10 bg-[#f7f7f7] px-3.5 py-2.5 text-sm outline-none focus:border-[#5a31b2]"
+              >
+                <option value="student">Student</option>
+                <option value="class_rep">Class Representative</option>
+                <option value="exco">Department / Faculty Exco</option>
+                <option value="admin">Admin / Financial Secretary</option>
+              </select>
+            </div>
 
             <div>
               <label className="block text-xs font-semibold text-neutral-700 mb-1.5">
