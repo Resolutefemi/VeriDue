@@ -39,7 +39,7 @@ export function BrandLogo({
           isDark ? "text-white" : "text-[#0b0b0b]"
         }`}
       >
-        deptage
+        VeriDue
       </span>
     </span>
   );

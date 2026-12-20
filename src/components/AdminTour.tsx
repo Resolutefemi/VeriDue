@@ -15,7 +15,7 @@ import {
 const TOUR_STEPS = [
   {
     title: "Your menu lives on the logo",
-    body: "Tap the deptage logo at the top-left anytime to open the menu and jump between Review Queue, Dues & Handouts, Issued Receipts, Logos & Branding, or Log out.",
+    body: "Tap the VeriDue logo at the top-left anytime to open the menu and jump between Review Queue, Dues & Handouts, Issued Receipts, Logos & Branding, or Log out.",
     icon: Menu,
   },
   {

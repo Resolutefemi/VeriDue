@@ -156,7 +156,7 @@ export default function AuthPage() {
       <Navbar />
       <main className="mx-auto max-w-md px-[clamp(1rem,3vw,2.5rem)] pt-28 pb-20">
         <div className="mb-7 text-center">
-          <p className="nd-eyebrow text-[#5a31b2]">deptage account</p>
+          <p className="nd-eyebrow text-[#5a31b2]">VeriDue account</p>
           <h1 className="nd-title mt-2 text-[clamp(2.2rem,5vw,3.1rem)]">
             {mode === "register" ? "Create account." : "Welcome back."}
           </h1>

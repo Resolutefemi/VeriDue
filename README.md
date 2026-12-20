@@ -1,4 +1,4 @@
-# deptage — Unforgeable Digital Receipts for Universities
+# VeriDue — Unforgeable Digital Receipts for Universities
 
 **Live Demo:** https://deptage.renance.app
 

@@ -43,8 +43,30 @@ export async function POST(req: Request) {
         "https://deptage.renance.app";
       const resetUrl = `${origin}/auth/reset?token=${rawToken}`;
 
+      const brevoKey = process.env.BREVO_API_KEY;
       const resendKey = process.env.RESEND_API_KEY;
-      if (resendKey) {
+      const subject = "Reset your VeriDue password";
+      const html = `<p>Hi ${user.fullName},</p><p>Click the link below to reset your VeriDue password (valid for 1 hour):</p><p><a href="${resetUrl}">${resetUrl}</a></p><p>If you did not request this, you can safely ignore this email.</p>`;
+
+      if (brevoKey) {
+        await fetch("https://api.brevo.com/v3/smtp/email", {
+          method: "POST",
+          headers: {
+            "api-key": brevoKey,
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            sender: {
+              name: "VeriDue",
+              email: process.env.BREVO_FROM_EMAIL || "verify@renance.app",
+            },
+            to: [{ email: user.email, name: user.fullName }],
+            subject,
+            htmlContent: html,
+          }),
+        }).catch(() => {});
+      } else if (resendKey) {
         await fetch("https://api.resend.com/emails", {
           method: "POST",
           headers: {
@@ -52,10 +74,10 @@ export async function POST(req: Request) {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
-            from: process.env.RESEND_FROM || "deptage <verify@renance.app>",
+            from: process.env.RESEND_FROM || "VeriDue <verify@renance.app>",
             to: user.email,
-            subject: "Reset your deptage password",
-            html: `<p>Hi ${user.fullName},</p><p>Click the link below to reset your deptage password (valid for 1 hour):</p><p><a href="${resetUrl}">${resetUrl}</a></p><p>If you did not request this, you can safely ignore this email.</p>`,
+            subject,
+            html,
           }),
         }).catch(() => {});
       }

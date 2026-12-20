@@ -90,7 +90,7 @@ const TOOL_CARDS = [
     description:
       "Freshers without matric numbers pay and receive valid receipts using their JAMB registration number.",
     meta: "All levels · Live · Seamless ID link",
-    domain: "pay.deptage.app",
+    domain: "pay.veridue.app",
     href: "/pay",
     icon: Fingerprint,
   },
@@ -100,7 +100,7 @@ const TOOL_CARDS = [
     description:
       "Every manual issuance, clearance scan, handout pickup, and void reason is timestamped and tied to an actor.",
     meta: "Class reps · Excos · Zero silent deletes",
-    domain: "deptage.app/dashboard",
+    domain: "veridue.app/dashboard",
     href: "/dashboard",
     icon: ShieldCheck,
   },
@@ -110,7 +110,7 @@ const TOOL_CARDS = [
     description:
       "Each department or faculty owns its isolated workspace with custom logos, fee schedules, and signatories.",
     meta: "Tenant-isolated · Role based",
-    domain: "deptage.app/dashboard",
+    domain: "veridue.app/dashboard",
     href: "/dashboard",
     icon: Layers,
   },
@@ -121,7 +121,7 @@ const PRINCIPLES = [
     num: "01",
     color: "#ffe385",
     title: "Never trust pixels.",
-    body: "Anyone can edit text on a screenshot in Canva. Every deptage receipt is backed by a live database record.",
+    body: "Anyone can edit text on a screenshot in Canva. Every veridue receipt is backed by a live database record.",
     icon: ShieldCheck,
   },
   {
@@ -150,19 +150,19 @@ const PRINCIPLES = [
 const FAQS = [
   {
     q: "What stops a student from editing their name onto a friend’s receipt?",
-    a: "The image itself is never the proof. When an executive scans the QR code during clearance, their phone fetches the real name, matric/JAMB number, amount paid, and status straight from deptage’s database. An edited screenshot still opens the original friend’s record.",
+    a: "The image itself is never the proof. When an executive scans the QR code during clearance, their phone fetches the real name, matric/JAMB number, amount paid, and status straight from veridue’s database. An edited screenshot still opens the original friend’s record.",
   },
   {
     q: "How do class reps handle handout payments collected manually?",
     a: "A class rep creates a handout campaign (for example, Course Handout — ₦1,500). As students pay by cash or transfer, the rep enters their details and issues a verified handout receipt immediately, with an audit log showing who issued it and a toggle to mark the physical handout collected.",
   },
   {
-    q: "Can 100-level students use deptage before getting matric numbers?",
+    q: "Can 100-level students use veridue before getting matric numbers?",
     a: "Yes. Freshers can enter their JAMB registration number instead of a matric number so their faculty dues and handout receipts are valid from day one.",
   },
   {
     q: "What prevents two students from using the same real receipt?",
-    a: "On the live verification page, executives can tap Mark Cleared (for dues) or Mark Handout Collected (for handouts). If the same QR code is presented again, deptage immediately flags when and by whom it was already used.",
+    a: "On the live verification page, executives can tap Mark Cleared (for dues) or Mark Handout Collected (for handouts). If the same QR code is presented again, veridue immediately flags when and by whom it was already used.",
   },
   {
     q: "Can multiple departments and faculties use the same platform?",
@@ -238,7 +238,7 @@ export function LandingPage() {
         <div className="mx-auto mt-16 md:mt-20 max-w-7xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 items-end">
           {[
             {
-              url: "faculty.deptage.app",
+              url: "faculty.veridue.app",
               title: "Sample Receipt #0533",
               desc: "Twin crests, watermark & QR panel",
               rotate: "-rotate-2",
@@ -247,7 +247,7 @@ export function LandingPage() {
               href: "/dashboard",
             },
             {
-              url: "verify.deptage.app",
+              url: "verify.veridue.app",
               title: "Online QR Scanner",
               desc: "Real record fetched straight from DB",
               rotate: "rotate-1",
@@ -256,7 +256,7 @@ export function LandingPage() {
               href: "/verify/lookup",
             },
             {
-              url: "handouts.deptage.app",
+              url: "handouts.veridue.app",
               title: "Class Rep Ledger",
               desc: "Manual cash & transfer issuance",
               rotate: "-rotate-1",
@@ -265,7 +265,7 @@ export function LandingPage() {
               href: "/dashboard",
             },
             {
-              url: "pay.deptage.app",
+              url: "pay.veridue.app",
               title: "Student Dues Portal",
               desc: "Matric or 100L JAMB reg number",
               rotate: "rotate-2",
@@ -389,11 +389,11 @@ export function LandingPage() {
             {[
               {
                 term: "Database over pixels.",
-                desc: "Hidden text inside an image never stops Photoshop or Canva. Making the verification URL pull live data from deptage makes edited images useless.",
+                desc: "Hidden text inside an image never stops Photoshop or Canva. Making the verification URL pull live data from veridue makes edited images useless.",
               },
               {
                 term: "Built for how campus runs.",
-                desc: "Some dues are paid online. Handouts are often paid cash in class. deptage handles both cleanly inside one searchable department ledger.",
+                desc: "Some dues are paid online. Handouts are often paid cash in class. veridue handles both cleanly inside one searchable department ledger.",
               },
               {
                 term: "Isolated by department.",
@@ -517,7 +517,7 @@ export function LandingPage() {
                       <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
                         <div>
                           <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-neutral-400">
-                            deptage live preview
+                            veridue live preview
                           </p>
                           <p className="text-sm font-bold text-[#0f2b5b]">
                             {card.title}
@@ -595,7 +595,7 @@ export function LandingPage() {
                       strokeWidth={1.7}
                     />
                     <span className="mt-2 font-mono text-[9px] text-neutral-400">
-                      DEPTAGE
+                      VERIDUE
                     </span>
                   </div>
                 </div>
@@ -627,11 +627,11 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* 5. HOW DEPTAGE BUILDS — 4 FLIPPABLE PLAYING CARDS */}
+      {/* 5. HOW VERIDUE BUILDS — 4 FLIPPABLE PLAYING CARDS */}
       <section className="py-20 md:py-32 px-[clamp(1rem,3vw,2.5rem)]">
         <div className="mx-auto max-w-6xl text-center">
           <h2 className="nd-display text-[clamp(2.6rem,7vw,6.5rem)]">
-            <span className="tt-mute">How</span> deptage{" "}
+            <span className="tt-mute">How</span> veridue{" "}
             <span className="tt-mute">works.</span>
           </h2>
           <p className="mt-4 text-[0.98rem] text-neutral-600">
@@ -663,7 +663,7 @@ export function LandingPage() {
                   {/* Card Back */}
                   <div className="pc-face nd-back flex flex-col justify-between p-6 text-white shadow-[0_24px_48px_-24px_rgba(0,0,0,0.45)]">
                     <div className="flex items-center justify-between text-xs font-mono text-white/50">
-                      <span>DEPTAGE</span>
+                      <span>VERIDUE</span>
                       <span>{card.num}</span>
                     </div>
                     <div className="text-center">
@@ -766,10 +766,10 @@ export function LandingPage() {
             <p className="mt-5 text-[0.95rem] text-neutral-600">
               Setting up a faculty or department? Reach out at{" "}
               <a
-                href="mailto:hello@deptage.app"
+                href="mailto:hello@veridue.app"
                 className="font-medium text-[#0b0b0b] underline decoration-black/25 underline-offset-4 hover:decoration-[#5a31b2]"
               >
-                hello@deptage.app
+                hello@veridue.app
               </a>
               .
             </p>
@@ -832,10 +832,10 @@ export function LandingPage() {
                 </span>
               </Link>
               <a
-                href="mailto:hello@deptage.app"
+                href="mailto:hello@veridue.app"
                 className="nd-pill nd-pill--outline-dark"
               >
-                <span>hello@deptage.app</span>
+                <span>hello@veridue.app</span>
                 <span className="nd-pill-dot">
                   <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.2} />
                 </span>
@@ -903,7 +903,7 @@ export function LandingPage() {
                 links: [
                   { label: "How it works", href: "/#features" },
                   { label: "Verify Receipt", href: "/verify/lookup" },
-                  { label: "Support", href: "mailto:hello@deptage.app" },
+                  { label: "Support", href: "mailto:hello@veridue.app" },
                 ],
               },
               {
@@ -942,14 +942,14 @@ export function LandingPage() {
             className="select-none text-center font-semibold tracking-[-0.065em] leading-[0.82] text-white text-[clamp(4.5rem,23vw,21rem)]"
             aria-hidden="true"
           >
-            deptage
+            veridue
           </p>
         </div>
 
         {/* Legal Bar */}
         <div className="border-t border-white/10">
           <div className="mx-auto flex max-w-7xl flex-col gap-3 sm:flex-row items-center justify-between px-[clamp(1rem,3vw,2.5rem)] py-6 text-xs text-white/45">
-            <p>© 2026 deptage. All rights reserved.</p>
+            <p>© 2026 veridue. All rights reserved.</p>
             <div className="flex items-center gap-5">
               <span>Online QR-verified university receipts</span>
             </div>

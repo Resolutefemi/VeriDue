@@ -10,7 +10,7 @@ const interTight = Inter_Tight({
 });
 
 export const metadata: Metadata = {
-  title: "deptage — Unforgeable digital receipts for universities",
+  title: "VeriDue — Unforgeable digital receipts for universities",
   description:
     "Replace paper faculty dues, departmental dues, and class-rep handout slips with QR-verified digital receipts checked online in seconds.",
 };
