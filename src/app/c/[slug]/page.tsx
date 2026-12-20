@@ -59,6 +59,7 @@ export default function PublicCampaignSubmitPage() {
   const [phone, setPhone] = useState("");
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [payingOnline, setPayingOnline] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<SubmissionResult | null>(null);
 
@@ -77,6 +78,46 @@ export default function PublicCampaignSubmitPage() {
       })
       .catch(() => setLoading(false));
   }, [slug]);
+
+  const handlePayOnline = async () => {
+    if (!studentName.trim() || !studentId.trim() || !level.trim() || !email.trim()) {
+      setError(
+        "Enter your full name, matric/JAMB number, level, and email first to pay online with Paystack."
+      );
+      return;
+    }
+    setError(null);
+    setPayingOnline(true);
+    try {
+      const res = await fetch("/api/paystack/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          campaignSlug: slug,
+          studentName,
+          studentId,
+          studentIdType,
+          deptCode,
+          level,
+          email,
+          phone,
+        }),
+      });
+      const json = (await res.json()) as {
+        error?: string;
+        authorizationUrl?: string;
+      };
+      if (!res.ok || !json.authorizationUrl) {
+        setError(json.error || "Could not start Paystack checkout.");
+        setPayingOnline(false);
+        return;
+      }
+      window.location.href = json.authorizationUrl;
+    } catch {
+      setError("Network error starting Paystack checkout.");
+      setPayingOnline(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -322,6 +363,30 @@ export default function PublicCampaignSubmitPage() {
                 />
               </div>
 
+              <button
+                type="button"
+                disabled={payingOnline}
+                onClick={handlePayOnline}
+                className="nd-pill w-full justify-center py-3"
+              >
+                <span>
+                  {payingOnline
+                    ? "Redirecting to Paystack..."
+                    : `Pay ${formatNaira(data.campaign.amount)} instantly with Paystack`}
+                </span>
+                <span className="nd-pill-dot">
+                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.2} />
+                </span>
+              </button>
+
+              <div className="relative flex items-center py-1">
+                <div className="flex-grow border-t border-black/8" />
+                <span className="mx-3 text-[10px] font-semibold uppercase tracking-[0.06em] text-neutral-400">
+                  Or upload transfer proof
+                </span>
+                <div className="flex-grow border-t border-black/8" />
+              </div>
+
               <label className="block rounded-2xl border-2 border-dashed border-black/15 bg-neutral-50 p-6 text-center cursor-pointer hover:border-[#5a31b2]/50">
                 <Upload className="mx-auto h-6 w-6 text-[#5a31b2]" />
                 <p className="mt-2 text-sm font-semibold">
@@ -343,15 +408,12 @@ export default function PublicCampaignSubmitPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="nd-pill w-full justify-center py-3"
+                className="w-full rounded-full bg-black/6 py-3 text-sm font-semibold text-[#0b0b0b] hover:bg-black/10 transition cursor-pointer"
               >
                 <span>
                   {submitting
-                    ? "Uploading & scanning receipt..."
-                    : "Submit payment proof"}
-                </span>
-                <span className="nd-pill-dot">
-                  <ArrowRight className="h-3.5 w-3.5" strokeWidth={2.2} />
+                    ? "Uploading proof..."
+                    : "Submit transfer proof for review"}
                 </span>
               </button>
             </form>
